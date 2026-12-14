@@ -4,15 +4,13 @@ A feature we're proposing for iQOO phones (OriginOS), from team **The Codefather
 
 ![Knot: your phone hears promises all day. Knot keeps them.](assets/cover.png)
 
-The deck, 14 slides: [deck/Knot-deck.pdf](deck/Knot-deck.pdf)
+The deck, 15 slides: [deck/Knot-deck.pdf](deck/Knot-deck.pdf)
 
 ## The insight
 
-Every day, people make you promises on your phone. "Your refund of ₹1,249 will be credited in 5-7 working days." "Replacement pickup on Thursday." "Will send the notes by tonight." You make a few too: "I'll send the report by Monday 9 AM."
+Your phone shows you hundreds of things a day that you'll need again: a PNR, a refund date, a friend's address, a deadline in the class group, a bill amount, a Wi-Fi password. It forgets every one of them. The only tool in the text selection menu is Copy, and it holds one thing until you copy the next. So people screenshot everything, forward messages to themselves, and still can't find that one detail when it matters.
 
-The phone shows you every one of them and then forgets. The only option in the selection menu is Copy, and the clipboard is gone the moment you copy something else. So refunds go unchased, pickups get missed, and that number you saw last week is buried somewhere in a chat.
-
-It costs real money. Between April 2025 and July 2026, India's National Consumer Helpline handled 1,66,189 refund complaints, and 1,00,466 of them were about online shopping ([DD India](https://ddindia.co.in/2026/09/national-consumer-helpline-facilitates-over-rs-105-crore-in-refunds-to-consumers/), Sept 2026). That only counts the people who chased it as far as a government helpline.
+Some of those messages are details. Some are promises, made to you ("refund in 5-7 working days", "pickup on Thursday") or by you ("I'll send the report by Monday 9 AM"). Promises are where forgetting costs money. Between April 2025 and July 2026, India's National Consumer Helpline handled 1,66,189 refund complaints, and 1,00,466 of them were about online shopping ([DD India](https://ddindia.co.in/2026/09/national-consumer-helpline-facilitates-over-rs-105-crore-in-refunds-to-consumers/), Sept 2026). That only counts the people who chased it as far as a government helpline.
 
 ## Who it's for
 
@@ -22,9 +20,13 @@ We designed around three illustrative people:
 - **Meena, 44**, who orders for the whole family. She usually has two refunds and a replacement in progress across three shopping apps.
 - **Ramesh, 67**, retired, reads Tamil first. Every week he asks his son to find "that SMS about the gas booking".
 
+The same gap shows up for working people turning chat messages into tasks, and for travellers who need their booking details where there's no network.
+
 ## What Knot does
 
-Knot adds two options to the text selection menu, next to Copy: **Remember** and **Do**. The words the product uses come from its name: saving something *ties a knot*, and when the promise is kept, the knot *unties*.
+Knot adds two options to the text selection menu of every app, next to Copy: **Remember** and **Do**. Select any text, circle part of the screen or long-press a notification, and Knot works out what it is and what you'll probably want to do with it. It handles almost anything you can select. Tracking promises is the part nothing else does, so the screens below follow one refund from start to finish.
+
+The words the product uses come from its name: saving something *ties a knot*, and when the promise is kept, the knot *unties*.
 
 | Select | Tie a knot | The ledger |
 |---|---|---|
@@ -36,7 +38,7 @@ Knot adds two options to the text selection menu, next to Copy: **Remember** and
 | ![Follow-up when a refund is late](assets/04-late.png) | ![Knot unties when the refund arrives](assets/05-untied.png) | ![Ask Knot in airplane mode](assets/06-offline.png) |
 | No matching credit in your bank SMS by the due date? Knot prepares the complaint. You see it before it's sent. | When the credit SMS comes in, the knot unties by itself. | Ask in English, Tamil, Hindi or a mix, with no network. Anything that needs internet waits in a queue. |
 
-What it picks up from a selection:
+A few of the things it handles:
 
 | You select | Remember | Do |
 |---|---|---|
@@ -47,6 +49,8 @@ What it picks up from a selection:
 | A date or meeting | Saves the event | Adds it to the calendar |
 | Wi-Fi name and password | Saves both | Connects |
 | An address | Saves the place | Opens navigation |
+| A recipe | Saves it | Turns the ingredients into a shopping list |
+| A GST number or account detail from a client | Saves it with who sent it | Fills it in when you need it |
 | An OTP | Never stored | Nothing |
 | A scam-looking message | Not saved | Shows a warning instead |
 
