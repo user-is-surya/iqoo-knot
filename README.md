@@ -1,8 +1,8 @@
-# Knot
+# Knot: Select. Remember. Do.
 
 A feature we're proposing for iQOO phones (OriginOS), from team **The Codefathers** (Surya B, Hashritha R H). iQOO Builders Cup 2026, Productivity track.
 
-![Knot: your phone hears promises all day. Knot keeps them.](assets/cover.png)
+![Knot: Select. Remember. Do.](assets/cover.png)
 
 The deck, 15 slides: [deck/Knot-deck.pdf](deck/Knot-deck.pdf)
 
