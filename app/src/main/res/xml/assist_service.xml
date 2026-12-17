@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- makes Knot selectable as the digital assistant, so holding the side key reads the screen -->
+<voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:recognitionService="com.codefathers.knot.capture.assist.KnotRecognitionService"
+    android:sessionService="com.codefathers.knot.capture.assist.KnotSessionService"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="false" />

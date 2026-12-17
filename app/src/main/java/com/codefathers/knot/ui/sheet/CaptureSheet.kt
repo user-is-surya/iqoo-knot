@@ -58,7 +58,11 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    if (capture.mode == CaptureMode.Remember) "Tie a knot" else "Do something with this",
+                    when (capture.mode) {
+                        CaptureMode.Remember -> "Tie a knot"
+                        CaptureMode.Do -> "Do something with this"
+                        CaptureMode.Screen -> "Knots on this screen"
+                    },
                     style = MaterialTheme.typography.titleLarge,
                 )
             }
@@ -94,7 +98,8 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
             }
 
             Text(
-                "Only the text you selected was read. It stays on this phone.",
+                if (capture.mode == CaptureMode.Screen) "Only this screen was read, because you asked. It stays on this phone."
+                else "Only the text you selected was read. It stays on this phone.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.align(Alignment.CenterHorizontally),

@@ -10,7 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import com.codefathers.knot.ui.sheet.CaptureSheet
 import com.codefathers.knot.ui.theme.KnotTheme
 
-enum class CaptureMode { Remember, Do }
+enum class CaptureMode { Remember, Do, Screen }
 
 /** What arrived from another app when the user picked Remember or Do. */
 data class Capture(
