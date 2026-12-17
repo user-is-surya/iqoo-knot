@@ -131,7 +131,7 @@ object PictureReader {
             ScreenNode(l.text, null, box.left, box.top, box.right, box.bottom)
         }.sortedWith(compareBy({ it.top }, { it.left }))
         Picture(
-            text = lines.joinToString("\n") { it.text },
+            text = rows(lines),
             pieces = lines, width = bmp.width, height = bmp.height,
             looksLikeChat = looksLikeChat(lines, bmp.width), how = how, millis = 0,
         )
@@ -139,6 +139,21 @@ object PictureReader {
 
     private fun score(t: Text): Double =
         t.textBlocks.flatMap { it.lines }.sumOf { l -> l.text.count(Char::isLetterOrDigit) * l.confidence.toDouble().coerceIn(0.0, 1.0) }
+
+    /**
+     * Lines that sit side by side (a ticket's "Date | Time | Screen") go on one row, left to right,
+     * so a two-column layout doesn't read as a zigzag.
+     */
+    fun rows(lines: List<ScreenNode>): String {
+        val out = ArrayList<MutableList<ScreenNode>>()
+        for (n in lines.sortedBy { (it.top + it.bottom) / 2 }) {
+            val mid = (n.top + n.bottom) / 2
+            val h = (n.bottom - n.top).coerceAtLeast(1)
+            val row = out.lastOrNull()?.takeIf { r -> r.any { kotlin.math.abs((it.top + it.bottom) / 2 - mid) < minOf(h, it.bottom - it.top).coerceAtLeast(1) * 0.6 } }
+            if (row != null) row += n else out += mutableListOf(n)
+        }
+        return out.joinToString("\n") { r -> r.sortedBy { it.left }.joinToString("  |  ") { it.text.trim() } }
+    }
 
     /** Bubbles on both sides and a few time stamps: a chat screenshot. */
     fun looksLikeChat(lines: List<ScreenNode>, width: Int): Boolean {

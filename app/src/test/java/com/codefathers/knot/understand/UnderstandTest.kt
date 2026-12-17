@@ -73,12 +73,16 @@ class UnderstandTest {
         assertEquals("Priya", d.speaker)
     }
 
+    @Test fun madeUpKnotIsDropped() {
+        // name, place and time all missing from the message: Gemma made it up
+        assertNull(Reading.draft(chat, mk(3, "event", "none", "Talk moved", "Sundar", "at 5 pm", "Main Auditorium"), emptyList(), "test", 1))
+    }
+
     @Test fun inventedValuesAreDropped() {
-        val d = Reading.draft(chat, mk(3, "event", "none", "Talk moved", "Sundar", "at 5 pm", "Main Auditorium"), emptyList(), "test", 1)!!
+        val d = Reading.draft(chat, mk(3, "event", "none", "Talk moved", "Sundar", "4 pm", "Main Auditorium"), emptyList(), "test", 1)!!
         assertNull(d.place)
         assertTrue(d.counterparty != "Sundar") // the invented name never makes it to the card
-        assertTrue(d.dropped.containsAll(listOf("who", "where", "when")))
-        // our own engine still finds "4 pm" in the message
+        assertTrue(d.dropped.containsAll(listOf("who", "where")))
         assertEquals(LocalTime.of(16, 0), d.due!!.time)
     }
 

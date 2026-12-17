@@ -23,6 +23,23 @@ object Grounding {
     }
 
     /** Names: each word of the value must appear in the source (so "QuickBite Support" passes, "Amazon" doesn't). */
+    /**
+     * A title may paraphrase ("Submit DBMS record"), but any name, place or number in it must be in
+     * the text. Catches a small model copying an example from its instructions.
+     */
+    fun titleGrounded(title: String, source: String, extra: String? = null): Boolean {
+        val hay = norm(source + " " + (extra ?: ""))
+        val words = title.split(Regex("[^\\p{L}\\p{M}\\p{N}₹]+")).filter { it.isNotEmpty() }
+        val risky = words.drop(1).filter { w -> w.length >= 3 && (w[0].isUpperCase() || w.any(Char::isDigit)) && w.lowercase() !in COMMON } +
+            words.take(1).filter { w -> w.any(Char::isDigit) }
+        return risky.all { w -> hay.contains(norm(w.removePrefix("₹"))) }
+    }
+
+    private val COMMON = setOf("vote", "submit", "pay", "return", "refund", "bill", "call", "meet", "doctor", "appointment", "movie", "show",
+        "trip", "train", "flight", "bus", "exam", "class", "lab", "record", "due", "today", "tomorrow", "tonight", "morning", "evening",
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "mon", "tue", "wed", "thu", "fri", "sat", "sun",
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec", "cancel", "renewal", "trial", "wi-fi", "wifi", "upi", "pnr")
+
     fun nameGrounded(value: String, source: String, extra: String? = null): Boolean {
         val words = value.lowercase().split(Regex("[^\\p{L}\\p{M}\\p{N}]+")).filter { it.length > 1 }
         if (words.isEmpty()) return false

@@ -15,6 +15,8 @@ data class ChatLine(
     /** "me", a person's name, or null when unknown. */
     val speaker: String? = null,
     val at: LocalDateTime? = null,
+    /** When this message is a poll: its question and options, as on screen. */
+    val poll: PollInfo? = null,
 ) {
     val fromMe: Boolean? get() = when (speaker) { null -> null; ME -> true; else -> false }
 
@@ -53,7 +55,8 @@ data class Transcript(
             val whenText = l.at?.let { "${fmtDay(it.toLocalDate())}, ${fmtTime(it.toLocalTime())}" }
             val head = listOfNotNull(whenText, who).joinToString(", ")
             if (head.isNotEmpty()) append(head).append(": ")
-            append(l.text.replace('\n', ' ').take(600))
+            // a picture or a document keeps its rows apart; chat messages are one line each
+            append(l.text.replace("\n", if (isChat) " " else " / ").take(if (isChat) 600 else 1400))
             append('\n')
         }
     }
@@ -74,7 +77,20 @@ data class ScreenNode(
     val right: Int,
     val bottom: Int,
     val editable: Boolean = false,
+    /** Has an accessibility label too (WhatsApp puts one on the sender's name). */
+    val described: Boolean = false,
+    /** Inside the n-th checkbox of its row (a poll option), or -1. */
+    val inCheck: Int = -1,
+    val checked: Boolean = false,
 )
+
+data class PollOption(val label: String, val votes: Int?, val mine: Boolean)
+data class PollInfo(val question: String, val options: List<PollOption>, val multi: Boolean) {
+    fun describe() = "POLL: $question. Options: " + options.joinToString(", ") { o ->
+        o.label + listOfNotNull(o.votes?.let { "$it vote${if (it == 1) "" else "s"}" }, if (o.mine) "you voted" else null)
+            .takeIf { it.isNotEmpty() }?.joinToString(", ", " (", ")").orEmpty()
+    }
+}
 
 /**
  * Turns the views of a chat screen into a transcript: who said what, and when. Works from
@@ -82,6 +98,85 @@ data class ScreenNode(
  * ids used where they help.
  */
 object ChatLayout {
+
+    /**
+     * A chat read as rows of its message list (one row per message), the way WhatsApp builds it:
+     * the sender's name is the first, labelled text in a bubble; polls are checkboxes. Much
+     * sturdier than guessing from loose text.
+     */
+    fun fromRows(rows: List<List<ScreenNode>>, w: Int, h: Int, now: LocalDateTime, appLabel: String?, title: String?): Transcript {
+        val lines = ArrayList<ChatLine>()
+        var day: LocalDate? = null
+        var lastLeftSpeaker: String? = null
+        var lastSide: Side? = null
+        for (row in rows) {
+            val texts = row.filter { it.text.isNotBlank() && !it.editable }.sortedWith(compareBy({ it.top }, { it.left }))
+            if (texts.isEmpty()) continue
+            // a day header or a system note: one centred text
+            if (texts.size == 1 && isCentered(texts[0], w)) {
+                dayHeader(texts[0].text.trim(), now.toLocalDate())?.let { day = it }
+                lastSide = null
+                continue
+            }
+            var time: LocalTime? = null
+            val kept = texts.filter { n ->
+                val t = n.text.trim()
+                val tm = timeOnly(t)
+                when {
+                    tm != null -> { time = tm; false }
+                    CHROME.matches(t) || ROW_CHROME.matches(t) -> false
+                    t.length <= 2 && n.right < w * 0.11 -> false // avatar initial
+                    else -> true
+                }
+            }
+            if (kept.isEmpty()) continue
+            val left = kept.minOf { it.left }
+            val right = kept.maxOf { it.right }
+            val side = when {
+                left > w * 0.16 && right > w * 0.86 -> Side.Right
+                else -> Side.Left
+            }
+
+            // sender: the first labelled text at the top of the bubble, with anything on its line ("~ Priya")
+            var speaker: String? = null
+            var body = kept
+            val first = kept.first()
+            if (side == Side.Left && first.described && first.inCheck < 0 && kept.any { it.top >= first.bottom - 6 }) {
+                val band = kept.filter { it.inCheck < 0 && kotlin.math.abs(it.top - first.top) < 24 }
+                val names = band.map { it.text.trim().removePrefix("~").trim() }.filter { it.isNotEmpty() }
+                speaker = names.firstOrNull { n -> n.any(Char::isLetter) && !n.startsWith("+") } ?: names.firstOrNull()
+                body = kept - band.toSet()
+            }
+            if (side == Side.Right) speaker = ChatLine.ME
+            else if (speaker == null && lastSide == Side.Left) speaker = lastLeftSpeaker
+
+            // a poll: options are checkboxes, each with a label and a vote count
+            val options = body.filter { it.inCheck >= 0 }.groupBy { it.inCheck }.toSortedMap().values.mapNotNull { opt ->
+                val label = opt.filter { it.text.any(Char::isLetter) }.minByOrNull { it.left }?.text?.trim() ?: return@mapNotNull null
+                val votes = opt.firstOrNull { it.text.trim().all(Char::isDigit) }?.text?.trim()?.toIntOrNull()
+                PollOption(label, votes, opt.any { it.checked })
+            }
+            val rest = body.filter { it.inCheck < 0 }.map { it.text.trim() }
+            val at = time?.let { LocalDateTime.of(day ?: now.toLocalDate(), it) }
+            val line = if (options.isNotEmpty()) {
+                val multi = rest.any { it.equals("Select one or more", ignoreCase = true) }
+                val question = rest.firstOrNull { !POLL_CHROME.matches(it) } ?: "Poll"
+                val p = PollInfo(question, options, multi)
+                ChatLine(p.describe(), speaker, at, p)
+            } else {
+                val text = rest.filterNot { POLL_CHROME.matches(it) }.joinToString(" ").trim()
+                if (text.isEmpty()) continue
+                ChatLine(text, speaker, at)
+            }
+            lines += line
+            lastSide = side
+            if (side == Side.Left) lastLeftSpeaker = speaker
+        }
+        return Transcript(lines, now, appLabel, title, isChat = true)
+    }
+
+    private val ROW_CHROME = Regex("(?i)^(forwarded|forwarded many times|edited|this message was deleted|you deleted this message|tap to load|view once|waiting for this message.*)$")
+    private val POLL_CHROME = Regex("(?i)^(select one|select one or more|view votes|poll)$")
 
     fun transcript(nodes: List<ScreenNode>, screenWidth: Int, screenHeight: Int, now: LocalDateTime, appLabel: String?): Transcript {
         val sorted = nodes.filter { it.text.isNotBlank() && !it.editable }.sortedWith(compareBy({ it.top }, { it.left }))

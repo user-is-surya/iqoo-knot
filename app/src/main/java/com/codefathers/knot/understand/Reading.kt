@@ -64,7 +64,7 @@ object Reading {
         - Only if the input says "Catch-up: yes": after knots, add "digest": up to 3 short lines on what the group decided or changed,
           each with the line number m, e.g. "digest":[{"m":7,"say":"Lab moved to Monday"}]. Plain facts from the chat only.
 
-        Examples:
+        Examples (made up, only to show the format; never copy their names, places or times):
         [1] Sun 20 Dec, 11:02 AM, Amma: doc appointment at 12 pm this sunday, Apollo Vanagaram
         {"knots":[{"m":1,"type":"event","dir":"none","title":"Doctor appointment at Apollo","when":"12 pm this sunday","where":"Apollo Vanagaram"}]}
 
@@ -129,7 +129,11 @@ object Reading {
         val due: DueMention? = phrase?.let { DateEngine.due(it, base) } ?: quick.due
         val dateNote: String? = if (phrase != null && due == null) "Couldn't work out \"$phrase\". Set the date by hand." else null
 
-        val title = k.title?.trim()?.takeIf { it.length in 3..80 && '{' !in it } ?: quick.title
+        val title = k.title?.trim()?.takeIf { it.length in 3..80 && '{' !in it }
+            ?.takeIf { Grounding.titleGrounded(it, line.text, context) } ?: run { if (k.title != null) dropped += "title"; quick.title }
+        // everything Gemma pointed at is missing from the text: it made this one up
+        val anchors = listOfNotNull(k.whenPhrase, k.where, k.who, k.quote).size
+        if (anchors >= 2 && dropped.count { it in setOf("when", "where", "who") } + (if (k.quote != null && part == null) 1 else 0) >= anchors) return null
         val pointed = k.updates?.trim()?.removePrefix("K")?.removePrefix("k")?.toLongOrNull()?.let { id -> open.firstOrNull { it.id == id } }
 
         val d = quick.copy(

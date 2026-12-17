@@ -16,6 +16,8 @@ data class ScreenRead(
     val pieces: List<ScreenNode>,
     val width: Int,
     val height: Int,
+    /** The message list, one entry per row (message), when the app has one. */
+    val rows: List<List<ScreenNode>> = emptyList(),
 )
 
 /**
@@ -53,6 +55,10 @@ class KnotReaderService : AccessibilityService() {
         walk(root, lines, pieces) { nodes++ }
         val screen = Rect().also { window.getBoundsInScreen(it) }
         if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) dumpShape(root)
+        val rows = messageList(root)?.let { list ->
+            (0 until list.childCount).mapNotNull { i -> list.getChild(i)?.let { row -> ArrayList<ScreenNode>().also { collect(row, it, -1, false, IntArray(1)) } } }
+        }.orEmpty()
+        Log.i(TAG, "rows=${rows.size} described=${rows.sumOf { r -> r.count { it.described } }} checks=${rows.sumOf { r -> r.count { it.inCheck >= 0 } }}")
         return ScreenRead(
             text = lines.joinToString("\n").take(MAX_CHARS),
             sourcePackage = root.packageName?.toString(),
@@ -60,7 +66,74 @@ class KnotReaderService : AccessibilityService() {
             pieces = pieces,
             width = screen.width(),
             height = screen.height(),
+            rows = rows,
         )
+    }
+
+    /** The biggest scrolling list on screen: a chat's messages. */
+    private fun messageList(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        var best: AccessibilityNodeInfo? = null
+        var bestArea = 0
+        fun go(n: AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || depth > 30) return
+            val cls = n.className?.toString().orEmpty()
+            if ((cls.endsWith("ListView") || cls.endsWith("RecyclerView")) && n.childCount >= 2) {
+                val r = Rect().also { n.getBoundsInScreen(it) }
+                val area = r.width() * r.height()
+                if (area > bestArea) { best = n; bestArea = area }
+            }
+            for (i in 0 until n.childCount) go(n.getChild(i), depth + 1)
+        }
+        go(root, 0)
+        return best
+    }
+
+    /** Text of one message row, with poll checkboxes numbered. Never passwords or what's being typed. */
+    private fun collect(n: AccessibilityNodeInfo?, out: MutableList<ScreenNode>, check: Int, checked: Boolean, counter: IntArray) {
+        if (n == null || n.isPassword || n.isEditable) return
+        var c = check
+        var ck = checked
+        if (check < 0 && n.isCheckable && n.className?.toString().orEmpty().endsWith("CheckBox")) { c = counter[0]++; ck = n.isChecked }
+        val t = n.text?.toString()?.trim()
+        if (!t.isNullOrEmpty()) {
+            val r = Rect().also { n.getBoundsInScreen(it) }
+            out += ScreenNode(t, null, r.left, r.top, r.right, maxOf(r.bottom, r.top), described = !n.contentDescription.isNullOrBlank(), inCheck = c, checked = ck)
+        }
+        for (i in 0 until n.childCount) collect(n.getChild(i), out, c, ck, counter)
+    }
+
+    /**
+     * Votes in a poll on screen: finds the row with this question and taps the option's checkbox.
+     * Only ever called from the user's own tap on that option in Knot. Returns true when the
+     * option shows as ticked afterwards.
+     */
+    fun vote(question: String, option: String): Boolean {
+        val window = windows.firstOrNull { w -> w.type == AccessibilityWindowInfo.TYPE_APPLICATION && w.root?.packageName?.toString() != packageName } ?: return false
+        val list = messageList(window.root ?: return false) ?: return false
+        for (i in 0 until list.childCount) {
+            val row = list.getChild(i) ?: continue
+            if (!hasText(row, question)) continue
+            val box = findCheckBox(row, option) ?: continue
+            if (box.isChecked) { Log.i(TAG, "vote already set"); return true }
+            val ok = box.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            Log.i(TAG, "vote clicked=$ok")
+            return ok
+        }
+        Log.w(TAG, "vote: poll not on screen")
+        return false
+    }
+
+    private fun hasText(n: AccessibilityNodeInfo?, s: String): Boolean {
+        if (n == null) return false
+        if (n.text?.toString()?.trim().equals(s.trim(), ignoreCase = true)) return true
+        return (0 until n.childCount).any { hasText(n.getChild(it), s) }
+    }
+
+    private fun findCheckBox(n: AccessibilityNodeInfo?, label: String): AccessibilityNodeInfo? {
+        if (n == null) return null
+        if (n.isCheckable && n.isClickable && hasText(n, label)) return n
+        for (i in 0 until n.childCount) findCheckBox(n.getChild(i), label)?.let { return it }
+        return null
     }
 
     private fun walk(node: AccessibilityNodeInfo?, out: MutableList<String>, pieces: MutableList<ScreenNode>, onNode: () -> Unit) {

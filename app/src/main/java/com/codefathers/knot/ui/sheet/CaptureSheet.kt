@@ -1,5 +1,9 @@
 package com.codefathers.knot.ui.sheet
 
+import com.codefathers.knot.knots.CardType
+import androidx.compose.material3.FilterChip
+import com.codefathers.knot.capture.assist.KnotReaderService
+import com.codefathers.knot.understand.PollInfo
 import com.codefathers.knot.understand.CatchUpLine
 import com.codefathers.knot.understand.CatchUp
 import com.codefathers.knot.understand.Split
@@ -253,6 +257,10 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
 private fun buildTranscript(capture: Capture, now: LocalDateTime): Transcript {
     val screen = capture.screen
     val t = when {
+        screen != null && screen.rows.size >= 2 -> {
+            val title = ChatLayout.transcript(screen.pieces, screen.width, screen.height, now, capture.sourceLabel).chatTitle
+            ChatLayout.fromRows(screen.rows, screen.width, screen.height, now, capture.sourceLabel, title)
+        }
         screen != null && screen.pieces.isNotEmpty() ->
             ChatLayout.transcript(screen.pieces, screen.width, screen.height, now, capture.sourceLabel)
         capture.mode == CaptureMode.Screen ->
@@ -338,7 +346,10 @@ private fun FoundList(
         Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        for (d in fresh) FoundCard(d, d.updatesKnotId?.let { openTitles[it] }, onTie = { onTie(d) }, onOpen = { onOpen(d) })
+        for (d in fresh) {
+            val poll = d.sourceIndex?.let { transcript.lines.getOrNull(it)?.poll }?.takeIf { d.type == CardType.Poll }
+            FoundCard(d, d.updatesKnotId?.let { openTitles[it] }, poll, onTie = { onTie(d) }, onOpen = { onOpen(d) })
+        }
         val old = drafts.filter { it.alreadyTied }
         if (old.isNotEmpty()) {
             Text(
@@ -426,7 +437,7 @@ private fun pretty(label: String?): String = when {
 }
 
 @Composable
-private fun FoundCard(d: Draft, updatesTitle: String?, onTie: () -> Unit, onOpen: () -> Unit) {
+private fun FoundCard(d: Draft, updatesTitle: String?, poll: PollInfo?, onTie: () -> Unit, onOpen: () -> Unit) {
     val context = LocalContext.current
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -466,7 +477,8 @@ private fun FoundCard(d: Draft, updatesTitle: String?, onTie: () -> Unit, onOpen
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
-            val actions = remember(d) { Actions.forInput(ActionInput.of(d), context).filter { it.id != "share" } }
+            if (poll != null) PollVote(poll)
+            val actions = remember(d) { Actions.forInput(ActionInput.of(d), context).filter { it.id != "share" && !(poll != null && it.id == "open_source") } }
             if (actions.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (a in actions) AssistChip(onClick = { a.run(context) }, label = { Text(a.label) })
@@ -490,6 +502,37 @@ private fun FoundCard(d: Draft, updatesTitle: String?, onTie: () -> Unit, onOpen
             }
         }
     }
+}
+
+/** Vote right here: Knot taps the option in the chat underneath, only when you tap it here. */
+@Composable
+private fun PollVote(poll: PollInfo) {
+    val scope = rememberCoroutineScope()
+    var voted by remember(poll) { mutableStateOf(poll.options.filter { it.mine }.map { it.label }.toSet()) }
+    var note by remember { mutableStateOf<String?>(null) }
+    Text(if (poll.multi) "Tap to vote (you can pick more than one)" else "Tap to vote", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (o in poll.options) {
+            val on = o.label in voted
+            FilterChip(
+                selected = on,
+                onClick = {
+                    if (on) return@FilterChip
+                    scope.launch {
+                        val ok = withContext(Dispatchers.Default) { KnotReaderService.active?.vote(poll.question, o.label) ?: false }
+                        if (ok) {
+                            voted = if (poll.multi) voted + o.label else setOf(o.label)
+                            note = "Voted for ${o.label}"
+                        } else {
+                            note = "Couldn't reach the poll. Keep it on screen and try again."
+                        }
+                    }
+                },
+                label = { Text(o.label + (o.votes?.let { "  $it" } ?: "")) },
+            )
+        }
+    }
+    note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (it.startsWith("Voted")) KnotColors.Untied else MaterialTheme.colorScheme.primary) }
 }
 
 @Composable

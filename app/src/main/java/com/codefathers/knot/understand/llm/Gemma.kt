@@ -141,6 +141,7 @@ object Gemma {
                             val digest = JsonCut.completedItems(acc.toString(), "digest").mapNotNull { item ->
                                 runCatching { JSONObject(item).let { it.getInt("m") to it.getString("say").trim() } }.getOrNull()
                             }
+                            com.codefathers.knot.lab.DebugTrace.write(app, "read", "PROMPT\n$prompt\n\nANSWER\n$acc")
                             trySend(ReadEvent.Done(spec.label, loadMs, firstMs, total, emitted, digest))
                             close()
                         }
