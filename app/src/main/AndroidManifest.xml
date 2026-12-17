@@ -46,14 +46,6 @@
                 <data android:host="user-is-surya.github.io" />
                 <data android:pathPrefix="/iqoo-knot" />
             </intent-filter>
-            <!-- "Open with Knot" for bills, tickets and invoices. This is also what
-                 makes Knot visible to Gmail, so its text menu can list Remember and Do. -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="application/pdf" />
-                <data android:mimeType="image/*" />
-            </intent-filter>
         </activity>
 
         <!-- "Remember" and "Do" in the text selection menu of any app -->
@@ -104,6 +96,25 @@
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <!-- "Open with Knot" for bills, tickets and invoices. This is also what
+                 makes Knot visible to Gmail, so its text menu can list Remember and Do. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
 

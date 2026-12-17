@@ -7,6 +7,7 @@ import android.util.Log
 import com.codefathers.knot.understand.ModelKnot
 import com.codefathers.knot.understand.Reading
 import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
 import com.google.ai.edge.litertlm.Conversation
 import com.google.ai.edge.litertlm.ConversationConfig
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 
@@ -58,6 +60,7 @@ object Gemma {
     private var engine: Engine? = null
     private var base: Conversation? = null
     private var loaded: ModelSpec? = null
+    private var withVision = false
     private var releaseJob: Job? = null
 
     /** Models on this phone, best first. A file models/.prefer containing "cpu" puts CPU first. */
@@ -172,9 +175,43 @@ object Gemma {
         )
     }.getOrNull()
 
-    private fun ensureLoaded(context: Context): ModelSpec? {
+    private const val SEE_SYSTEM = "You copy text from pictures exactly as written, in its own script and language. " +
+        "Keep the line order. Mark chat bubbles on the right with \"me:\". Write only the text, nothing else."
+
+    /**
+     * Reads the text in a picture with Gemma's vision, for scripts ML Kit can't read (Tamil,
+     * Telugu, Malayalam, Kannada, Bengali). Returns null when there's no model or it fails.
+     */
+    suspend fun transcribe(context: Context, jpeg: ByteArray): String? = withContext(Dispatchers.Default) {
+        val app = context.applicationContext
+        lock.withLock {
+            val t0 = SystemClock.elapsedRealtime()
+            val spec = ensureLoaded(app, vision = true) ?: return@withLock null
+            try {
+                val conv = engine!!.createConversation(
+                    ConversationConfig(
+                        systemInstruction = Contents.of(SEE_SYSTEM),
+                        samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
+                        maxOutputToken = 700,
+                    ),
+                )
+                conv.use { c ->
+                    val out = c.sendMessage(Message.user(Contents.of(Content.ImageBytes(jpeg), Content.Text("Copy all the text in this picture.")))).toString()
+                    Log.i(TAG, "see model=${spec.label} ms=${SystemClock.elapsedRealtime() - t0} chars=${out.length}")
+                    out
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "see failed on ${spec.label}: ${t.javaClass.simpleName}: ${t.message?.take(120)}")
+                null
+            } finally {
+                scheduleRelease()
+            }
+        }
+    }
+
+    private fun ensureLoaded(context: Context, vision: Boolean = false): ModelSpec? {
         releaseJob?.cancel()
-        loaded?.let { return it }
+        loaded?.let { if (!vision || withVision) return it; release() }
         for (spec in candidates(context)) {
             val t0 = SystemClock.elapsedRealtime()
             try {
@@ -182,6 +219,8 @@ object Gemma {
                     EngineConfig(
                         modelPath = spec.file.absolutePath,
                         backend = if (spec.gpu) Backend.GPU() else Backend.CPU(),
+                        visionBackend = if (!vision) null else if (spec.gpu) Backend.GPU() else Backend.CPU(),
+                        maxNumImages = if (vision) 1 else null,
                         maxNumTokens = 2048,
                         cacheDir = context.cacheDir.absolutePath,
                     ),
@@ -196,8 +235,8 @@ object Gemma {
                         maxOutputToken = 400,
                     ),
                 )
-                engine = e; base = conv; loaded = spec
-                Log.i(TAG, "load model=${spec.label} ms=${SystemClock.elapsedRealtime() - t0}")
+                engine = e; base = conv; loaded = spec; withVision = vision
+                Log.i(TAG, "load model=${spec.label} vision=$vision ms=${SystemClock.elapsedRealtime() - t0}")
                 return spec
             } catch (t: Throwable) {
                 Log.w(TAG, "load failed model=${spec.label}: ${t.javaClass.simpleName}: ${t.message?.take(120)}")
@@ -218,7 +257,7 @@ object Gemma {
     private fun release() {
         runCatching { base?.close() }
         runCatching { engine?.close() }
-        base = null; engine = null; loaded = null
+        base = null; engine = null; loaded = null; withVision = false
     }
 
     private fun totalRamGb(context: Context): Double {

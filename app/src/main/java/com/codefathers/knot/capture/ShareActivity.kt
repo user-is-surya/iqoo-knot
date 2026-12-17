@@ -2,38 +2,87 @@ package com.codefathers.knot.capture
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import com.codefathers.knot.capture.assist.ScreenRead
 import com.codefathers.knot.ui.sheet.CaptureSheet
-import com.codefathers.knot.understand.llm.Gemma
+import com.codefathers.knot.ui.sheet.PictureWaitSheet
 import com.codefathers.knot.ui.theme.KnotTheme
+import com.codefathers.knot.understand.llm.Gemma
+import com.codefathers.knot.understand.ocr.PictureReader
+import kotlinx.coroutines.launch
 
-/** "Share to Knot" for text and links. Images, PDFs and voice notes come through here too, later. */
+/**
+ * "Share to Knot" and "Open with Knot": text, links, photos, screenshots and PDFs. Pictures are
+ * read on the phone first, then go through the same sheet as everything else.
+ */
 class ShareActivity : ComponentActivity() {
+
+    private var capture by mutableStateOf<Capture?>(null)
+    private var failed by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         Gemma.warmUp(this)
 
-        val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
-        val body = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
-        val text = listOfNotNull(subject?.takeIf { it.isNotBlank() && !body.contains(it) }, body).joinToString("\n")
         val pkg = referrer?.host?.takeIf { it != packageName }
-        Log.i(ProcessTextActivity.TAG, "mode=Share from=$pkg len=${text.length}")
+        val label = pkg?.let(::appLabel)
+        val uris = uris(intent)
+        val now = System.currentTimeMillis()
 
-        val capture = Capture(
-            mode = CaptureMode.Remember,
-            text = text,
-            readOnly = true,
-            sourcePackage = pkg,
-            sourceLabel = pkg?.let(::appLabel),
-            receivedAt = System.currentTimeMillis(),
-        )
-        setContent { KnotTheme { CaptureSheet(capture = capture, onClose = { finish() }) } }
+        if (uris.isEmpty()) {
+            val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
+            val body = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
+            val text = listOfNotNull(subject?.takeIf { it.isNotBlank() && !body.contains(it) }, body).joinToString("\n")
+            Log.i(ProcessTextActivity.TAG, "mode=Share from=$pkg len=${text.length}")
+            capture = Capture(CaptureMode.Remember, text, true, pkg, label, now)
+        } else {
+            Log.i(ProcessTextActivity.TAG, "mode=Share from=$pkg files=${uris.size} type=${intent.type}")
+            lifecycleScope.launch {
+                val p = PictureReader.read(this@ShareActivity, uris, intent.type)
+                if (p == null || p.text.isBlank()) { failed = true; return@launch }
+                val isPdf = p.how.startsWith("pdf")
+                capture = Capture(
+                    mode = CaptureMode.Remember,
+                    text = p.text,
+                    readOnly = true,
+                    sourcePackage = pkg,
+                    sourceLabel = listOfNotNull(label, if (isPdf) "PDF" else "picture").joinToString(" · "),
+                    receivedAt = now,
+                    screen = if (p.looksLikeChat) ScreenRead(p.text, pkg, p.pieces.size, p.pieces, p.width, p.height) else null,
+                )
+            }
+        }
+
+        setContent {
+            KnotTheme {
+                val c = capture
+                if (c != null) CaptureSheet(capture = c, onClose = { finish() })
+                else PictureWaitSheet(failed = failed, onClose = { finish() })
+            }
+        }
+    }
+
+    private fun uris(i: Intent): List<Uri> = when (i.action) {
+        Intent.ACTION_VIEW -> listOfNotNull(i.data)
+        Intent.ACTION_SEND -> listOfNotNull(
+            if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM),
+        ).takeIf { i.type?.startsWith("text/") != true }.orEmpty()
+        Intent.ACTION_SEND_MULTIPLE ->
+            (if (Build.VERSION.SDK_INT >= 33) i.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            else @Suppress("DEPRECATION") i.getParcelableArrayListExtra(Intent.EXTRA_STREAM)).orEmpty()
+        else -> emptyList()
     }
 
     private fun appLabel(pkg: String): String? = try {

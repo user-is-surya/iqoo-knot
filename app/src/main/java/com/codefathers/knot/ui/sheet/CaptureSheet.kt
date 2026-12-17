@@ -52,6 +52,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -557,4 +558,31 @@ private fun PrivacyLine(text: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
     )
+}
+
+/** Shown while a shared picture or PDF is being read. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PictureWaitSheet(failed: Boolean, onClose: () -> Unit) {
+    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = state,
+        containerColor = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            SheetHeader(if (failed) "Couldn't read this" else "Reading the picture", null)
+            if (failed) {
+                Text("No text found in it. Try a sharper photo, or select the text instead.", style = MaterialTheme.typography.bodyLarge)
+                PrimaryButton("Close", onClose)
+            } else {
+                LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary)
+                PrivacyLine("Read on this phone. Nothing is uploaded.")
+            }
+        }
+    }
 }

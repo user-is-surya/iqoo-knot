@@ -18,6 +18,16 @@ android {
         versionName = "0.1.0"
     }
 
+    // One APK per chip type, so a phone only downloads what it runs (arm64 phones, x86_64 emulator)
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "x86_64")
+            isUniversalApk = false
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -49,6 +59,8 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     implementation(libs.litertlm.android)
+    implementation(libs.mlkit.text.latin)
+    implementation(libs.mlkit.text.devanagari)
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
