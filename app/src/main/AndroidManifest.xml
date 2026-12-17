@@ -79,6 +79,20 @@
             </intent-filter>
         </activity>
 
+        <!-- Share to Knot -->
+        <activity
+            android:name=".capture.ShareActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.Knot.Sheet">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- Hold to Knot: Knot as the digital assistant -->
         <activity
             android:name=".capture.AssistActivity"
