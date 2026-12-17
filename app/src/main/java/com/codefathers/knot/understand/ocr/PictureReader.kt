@@ -48,11 +48,11 @@ object PictureReader {
     private const val MAX_SIDE = 2000
     private const val MAX_PDF_PAGES = 6
 
-    suspend fun read(context: Context, uris: List<Uri>, mime: String?): Picture? = withContext(Dispatchers.Default) {
+    suspend fun read(context: Context, uris: List<Uri>, mime: String?, allowVision: Boolean = true): Picture? = withContext(Dispatchers.Default) {
         val t0 = SystemClock.elapsedRealtime()
         val parts = uris.take(4).mapNotNull { uri ->
             val type = mime?.takeIf { it != "*/*" } ?: context.contentResolver.getType(uri)
-            runCatching { if (type == "application/pdf") pdf(context, uri) else image(context, uri) }
+            runCatching { if (type == "application/pdf") pdf(context, uri) else image(context, uri, allowVision) }
                 .onFailure { Log.w(TAG, "could not read: ${it.javaClass.simpleName}") }
                 .getOrNull()
         }
@@ -67,10 +67,10 @@ object PictureReader {
         p.copy(millis = ms)
     }
 
-    private suspend fun image(context: Context, uri: Uri): Picture? {
+    private suspend fun image(context: Context, uri: Uri, allowVision: Boolean): Picture? {
         val bmp = decode(context, uri) ?: return null
         val ocr = ocr(bmp)
-        if (ocr != null && letters(ocr.text) >= 15) return ocr
+        if (ocr != null && letters(ocr.text) >= 15 || !allowVision) return ocr
         // ML Kit can't read Tamil, Telugu, Malayalam, Kannada or Bengali script: let Gemma look
         val seen = Gemma.transcribe(context, jpeg(bmp))
         return if (!seen.isNullOrBlank() && letters(seen) > letters(ocr?.text.orEmpty())) {

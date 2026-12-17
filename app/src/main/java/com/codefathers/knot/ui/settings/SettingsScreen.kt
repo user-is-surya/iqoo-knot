@@ -1,6 +1,9 @@
 package com.codefathers.knot.ui.settings
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.codefathers.knot.capture.sweep.Sweeper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,6 +45,12 @@ fun SettingsScreen(onBack: () -> Unit, onFeatureNeedsSetup: (Feature) -> Unit = 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val on by remember { Features.flow(context) }.collectAsState(Features.on)
+    // the sweeper needs to see photos: ask when it's switched on, switch it back off if refused
+    val askPhotos = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
+        scope.launch {
+            if (Sweeper.canRead(context)) Sweeper.arm(context) else Features.set(context, Feature.ScreenshotSweeper, false)
+        }
+    }
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -86,6 +95,12 @@ fun SettingsScreen(onBack: () -> Unit, onFeatureNeedsSetup: (Feature) -> Unit = 
                             checked = enabled,
                             onCheckedChange = { want ->
                                 scope.launch { Features.set(context, f, want) }
+                                if (want && f == Feature.ScreenshotSweeper && !Sweeper.canRead(context)) {
+                                    askPhotos.launch(
+                                        if (android.os.Build.VERSION.SDK_INT >= 34) arrayOf(Sweeper.permission(), android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+                                        else arrayOf(Sweeper.permission()),
+                                    )
+                                }
                                 if (want) onFeatureNeedsSetup(f)
                             },
                             colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary),

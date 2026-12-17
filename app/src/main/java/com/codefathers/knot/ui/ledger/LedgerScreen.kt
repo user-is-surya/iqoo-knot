@@ -1,5 +1,6 @@
 package com.codefathers.knot.ui.ledger
 
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -107,6 +108,7 @@ fun LedgerScreen(openId: Long? = null, onOpened: () -> Unit = {}, onSettings: ()
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { Header(owed, owe, onSettings) }
+            item { SweepCard(repo) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) {
                     for (t in Tab.entries) {
@@ -358,6 +360,36 @@ private fun KnotDetail(k: Knot, repo: KnotRepository?, onDismiss: () -> Unit) {
                     ) { Text(if (k.direction == Direction.OwedToYou) "It came. Untie" else "Done. Untie", style = MaterialTheme.typography.labelLarge) }
                 }
             }
+        }
+    }
+}
+
+/** "3 screenshots have done their job": clear them, with Android's own confirm dialog. */
+@Composable
+private fun SweepCard(repo: KnotRepository?) {
+    if (repo == null || android.os.Build.VERSION.SDK_INT < 30 || !com.codefathers.knot.settings.Features.isOn(com.codefathers.knot.settings.Feature.ScreenshotSweeper)) return
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var refresh by remember { mutableStateOf(0) }
+    val past by produceState(emptyList<Knot>(), refresh) { value = withContext(Dispatchers.IO) { repo.pastPictures() } }
+    val clear = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        if (r.resultCode == android.app.Activity.RESULT_OK) scope.launch {
+            withContext(Dispatchers.IO) { repo.forgetOrigins(past.map { it.id }) }
+            refresh++
+        }
+    }
+    if (past.isEmpty()) return
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("${past.size} old screenshot${if (past.size == 1) "" else "s"}", style = MaterialTheme.typography.titleMedium)
+                Text("Their day is over and Knot kept what mattered.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            TextButton(onClick = {
+                val uris = past.mapNotNull { it.origin?.let(android.net.Uri::parse) }
+                val req = android.provider.MediaStore.createDeleteRequest(context.contentResolver, uris)
+                clear.launch(androidx.activity.result.IntentSenderRequest.Builder(req.intentSender).build())
+            }) { Text("Clear") }
         }
     }
 }

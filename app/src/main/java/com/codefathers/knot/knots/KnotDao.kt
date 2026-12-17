@@ -47,6 +47,16 @@ interface KnotDao {
     @Query("SELECT * FROM knots WHERE counterparty = :who COLLATE NOCASE AND dueAt IS NOT NULL AND status != 'Dismissed'")
     suspend fun withCounterparty(who: String): List<Knot>
 
+    /** Knots tied from a picture in the gallery whose day is over: their screenshots can go. */
+    @Query("SELECT * FROM knots WHERE origin LIKE 'content://media/%' AND (status = 'Done' OR (dueAt IS NOT NULL AND dueAt < :before))")
+    suspend fun pastPictures(before: Long): List<Knot>
+
+    @Query("UPDATE knots SET origin = NULL WHERE id IN (:ids)")
+    suspend fun forgetOrigins(ids: List<Long>)
+
+    @Query("SELECT COUNT(*) FROM knots WHERE origin = :uri")
+    suspend fun countOrigin(uri: String): Int
+
     @Query("SELECT * FROM knots WHERE status = 'Open' AND dueAt IS NOT NULL")
     suspend fun openWithDue(): List<Knot>
 

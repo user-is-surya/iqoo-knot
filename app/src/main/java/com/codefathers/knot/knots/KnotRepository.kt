@@ -96,6 +96,11 @@ class KnotRepository(private val dao: KnotDao) {
         val FUTURE = Regex("(?i)\\b(will|shall|going to|within|expected|by tomorrow)\\b|\\bin \\d")
     }
 
+    /** Screenshots that have done their job: the ticket's day is over, or the knot is untied. */
+    suspend fun pastPictures(now: Long = System.currentTimeMillis()) = dao.pastPictures(now - 24 * 3_600_000L)
+    suspend fun forgetOrigins(ids: List<Long>) = dao.forgetOrigins(ids)
+    suspend fun alreadyTied(uri: String) = dao.countOrigin(uri) > 0
+
     /** How well someone has kept their promises to the user, from knots with a due date. */
     suspend fun record(who: String, now: Long = System.currentTimeMillis()): PromiseRecord? =
         PromiseRecord.of(who, dao.withCounterparty(who.trim()), now)
