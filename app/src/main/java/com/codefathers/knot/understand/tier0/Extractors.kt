@@ -9,7 +9,7 @@ data class Entity(
     /** Money in paise, so ₹1,249.50 is 124950. */
     val paise: Long? = null,
 ) {
-    enum class Kind { Money, Pnr, UpiRef, Ifsc, Gstin, OrderId, Phone, Email, Url, WifiName, WifiPassword, Otp, Aadhaar }
+    enum class Kind { Money, Pnr, UpiRef, UpiId, Ifsc, Gstin, OrderId, Phone, Email, Url, WifiName, WifiPassword, Otp, Aadhaar }
 
     /** Things we must never store or fill. */
     val sensitive: Boolean get() = kind == Kind.Otp || kind == Kind.Aadhaar
@@ -40,6 +40,7 @@ object Extractors {
         for (m in OTP_AFTER.findAll(text)) addGroup(m, 1, Entity.Kind.Otp)
         for (m in AADHAAR.findAll(text)) addGroup(m, 1, Entity.Kind.Aadhaar)
         for (m in URL.findAll(text)) if (free(m.range)) add(Entity(Entity.Kind.Url, m.value.trimEnd('.', ',', ')'), m.range.first, m.range.first + m.value.trimEnd('.', ',', ')').length))
+        for (m in UPI_ID.findAll(text)) if (free(m.range)) add(Entity(Entity.Kind.UpiId, m.value, m.range.first, m.range.last + 1))
         for (m in EMAIL.findAll(text)) if (free(m.range)) add(Entity(Entity.Kind.Email, m.value, m.range.first, m.range.last + 1))
         for (m in PNR.findAll(text)) addGroup(m, 1, Entity.Kind.Pnr)
         for (m in UPI_REF.findAll(text)) addGroup(m, 1, Entity.Kind.UpiRef)
@@ -109,6 +110,8 @@ object Extractors {
     private val OTP_BEFORE = Regex("(?:otp|one[\\s-]time password|verification code|security code)\\D{0,25}?(\\d{4,8})$NA", RegexOption.IGNORE_CASE)
     private val OTP_AFTER = Regex("$NB(\\d{4,8})\\s+is\\s+(?:your|the)\\s+(?:otp|one[\\s-]time|verification|login|security)", RegexOption.IGNORE_CASE)
     private val PHONE = Regex("$NB(?:\\+91[\\s-]?|0)?[6-9]\\d{4}[\\s-]?\\d{5}$NA")
+    // name@okaxis, 98765xxxxx@ybl: like an email but the handle has no dot
+    private val UPI_ID = Regex("(?<![\\w.@-])[A-Za-z0-9._-]{2,64}@(?:ok)?[A-Za-z]{2,20}(?![\\w.@-])")
     private val EMAIL = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
     private val URL = Regex("(?:https?://|www\\.)[^\\s<>\"]+", RegexOption.IGNORE_CASE)
     private val WIFI_QR = Regex("WIFI:(?:[^;]*;)*?S:([^;]+);(?:[^;]*;)*?(?:P:([^;]*);)?")

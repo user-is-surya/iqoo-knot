@@ -9,6 +9,10 @@
         </intent>
     </queries>
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application
         android:name=".KnotApp"
         android:allowBackup="false"
@@ -78,6 +82,16 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- due reminders -->
+        <receiver android:name=".promise.ReminderReceiver" android:exported="false" />
+        <receiver android:name=".promise.ReminderActionReceiver" android:exported="false" />
+        <receiver android:name=".promise.RescheduleReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Share to Knot -->
         <activity

@@ -1,6 +1,8 @@
 package com.codefathers.knot.knots
 
 import android.util.Log
+import com.codefathers.knot.KnotApp
+import com.codefathers.knot.promise.Reminders
 import kotlinx.coroutines.flow.Flow
 
 /** The one place the app reads and writes knots. */
@@ -16,14 +18,20 @@ class KnotRepository(private val dao: KnotDao) {
     suspend fun tie(knot: Knot): Long {
         val now = System.currentTimeMillis()
         val id = dao.insert(knot.copy(createdAt = now, updatedAt = now))
+        dao.get(id)?.let { Reminders.schedule(KnotApp.instance, it) }
         Log.i(TAG, "tie id=$id type=${knot.type} dir=${knot.direction} due=${knot.dueAt != null} by=${knot.filledBy}")
         return id
     }
 
-    suspend fun update(knot: Knot) = dao.update(knot.copy(updatedAt = System.currentTimeMillis()))
+    suspend fun update(knot: Knot) {
+        val k = knot.copy(updatedAt = System.currentTimeMillis(), snoozedUntil = null)
+        dao.update(k)
+        Reminders.schedule(KnotApp.instance, k)
+    }
 
     suspend fun untie(id: Long, note: String?) {
         dao.markDone(id, System.currentTimeMillis(), note)
+        Reminders.cancel(KnotApp.instance, id)
         Log.i(TAG, "untie id=$id auto=${note != null}")
     }
 
@@ -38,6 +46,7 @@ class KnotRepository(private val dao: KnotDao) {
         val now = System.currentTimeMillis()
         if (KEPT.containsMatchIn(from.sourceText) && !FUTURE.containsMatchIn(from.sourceText) && old.direction != Direction.None) {
             dao.markDone(id, now, "Settled by a later message: \"${from.sourceText.take(120)}\"")
+            Reminders.cancel(KnotApp.instance, id)
             Log.i(TAG, "update id=$id settled")
             return true
         }
@@ -53,13 +62,20 @@ class KnotRepository(private val dao: KnotDao) {
                 updatedAt = now,
             ),
         )
+        dao.get(id)?.let { Reminders.schedule(KnotApp.instance, it) }
         Log.i(TAG, "update id=$id changed")
         return false
     }
 
-    suspend fun reopen(id: Long) = dao.reopen(id, System.currentTimeMillis())
+    suspend fun reopen(id: Long) {
+        dao.reopen(id, System.currentTimeMillis())
+        dao.get(id)?.let { Reminders.schedule(KnotApp.instance, it) }
+    }
     suspend fun snooze(id: Long, until: Long?) = dao.snooze(id, until, System.currentTimeMillis())
-    suspend fun delete(id: Long) = dao.delete(id)
+    suspend fun delete(id: Long) {
+        Reminders.cancel(KnotApp.instance, id)
+        dao.delete(id)
+    }
 
     suspend fun openOwedWithAmount() = dao.openOwedWithAmount()
     suspend fun openWithDue() = dao.openWithDue()

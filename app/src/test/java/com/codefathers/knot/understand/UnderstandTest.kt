@@ -62,7 +62,7 @@ class UnderstandTest {
     )
 
     @Test fun modelTitleAndContextWin() {
-        val d = Reading.draft(chat, mk(1, "task", "you_owe", "DBMS record due 10 AM", "Priya", "naalaiku 10am"), emptySet(), "test", 1)!!
+        val d = Reading.draft(chat, mk(1, "task", "you_owe", "DBMS record due 10 AM", "Priya", "naalaiku 10am"), emptyList(), "test", 1)!!
         assertEquals(CardType.Task, d.type)
         assertEquals(Direction.YouOwe, d.direction)
         assertEquals("DBMS record due 10 AM", d.title)
@@ -74,7 +74,7 @@ class UnderstandTest {
     }
 
     @Test fun inventedValuesAreDropped() {
-        val d = Reading.draft(chat, mk(3, "event", "none", "Talk moved", "Sundar", "at 5 pm", "Main Auditorium"), emptySet(), "test", 1)!!
+        val d = Reading.draft(chat, mk(3, "event", "none", "Talk moved", "Sundar", "at 5 pm", "Main Auditorium"), emptyList(), "test", 1)!!
         assertNull(d.place)
         assertTrue(d.counterparty != "Sundar") // the invented name never makes it to the card
         assertTrue(d.dropped.containsAll(listOf("who", "where", "when")))
@@ -83,13 +83,13 @@ class UnderstandTest {
     }
 
     @Test fun placeIsKeptWhenWritten() {
-        val d = Reading.draft(chat, mk(3, "event", "none", "Talk moved to Seminar Hall 2", "Rahul", "4 pm", "Seminar Hall 2"), emptySet(), "test", 1)!!
+        val d = Reading.draft(chat, mk(3, "event", "none", "Talk moved to Seminar Hall 2", "Rahul", "4 pm", "Seminar Hall 2"), emptyList(), "test", 1)!!
         assertEquals("Seminar Hall 2", d.place)
         assertEquals("Rahul", d.counterparty)
     }
 
     @Test fun myPromiseIsMine() {
-        val d = Reading.draft(chat, mk(2, "task", "owed_to_you", "Bring the printout"), emptySet(), "test", 1)!!
+        val d = Reading.draft(chat, mk(2, "task", "owed_to_you", "Bring the printout"), emptyList(), "test", 1)!!
         assertEquals(Direction.YouOwe, d.direction)
     }
 
@@ -98,8 +98,8 @@ class UnderstandTest {
             "Bro I will return your 500 rupees by Sunday evening, promise. Also the DBMS lab record has to be submitted naalaiku 10am ku",
             now, null,
         )
-        val loan = Reading.draft(t, mk(1, "iou", "you_owe", "Return ₹500 by Sunday", whenP = "Sunday evening", quote = "I will return your 500 rupees by Sunday evening"), emptySet(), "test", 1)!!
-        val lab = Reading.draft(t, mk(1, "task", "you_owe", "Submit DBMS lab record", whenP = "naalaiku 10am", quote = "the DBMS lab record has to be submitted naalaiku 10am ku"), emptySet(), "test", 1)!!
+        val loan = Reading.draft(t, mk(1, "iou", "you_owe", "Return ₹500 by Sunday", whenP = "Sunday evening", quote = "I will return your 500 rupees by Sunday evening"), emptyList(), "test", 1)!!
+        val lab = Reading.draft(t, mk(1, "task", "you_owe", "Submit DBMS lab record", whenP = "naalaiku 10am", quote = "the DBMS lab record has to be submitted naalaiku 10am ku"), emptyList(), "test", 1)!!
         assertEquals(50000L, loan.amountPaise)
         assertEquals(LocalDate.of(2026, 12, 20), loan.due!!.date)
         assertNull(lab.amountPaise) // the ₹500 belongs to the loan, not the lab record
@@ -110,18 +110,18 @@ class UnderstandTest {
 
     @Test fun unknownTimeWordsAreFlagged() {
         val t = Transcript.ofText("pay the hostel fee before the end of term", now, null)
-        val d = Reading.draft(t, mk(1, "bill", "you_owe", "Hostel fee", whenP = "end of term"), emptySet(), "test", 1)!!
+        val d = Reading.draft(t, mk(1, "bill", "you_owe", "Hostel fee", whenP = "end of term"), emptyList(), "test", 1)!!
         assertNull(d.due)
         assertNotNull(d.dateNote)
     }
 
     @Test fun updatesOnlyKnownKnots() {
-        assertEquals(7L, Reading.draft(chat, mk(3, "event", updates = "K7"), setOf(7L), "test", 1)!!.updatesKnotId)
-        assertNull(Reading.draft(chat, mk(3, "event", updates = "K9"), setOf(7L), "test", 1)!!.updatesKnotId)
+        assertEquals(7L, Reading.draft(chat, mk(3, "event", updates = "K7"), listOf(OpenKnot(7, "Rahul talk", "talk at 4 pm", null, null)), "test", 1)!!.updatesKnotId)
+        assertNull(Reading.draft(chat, mk(3, "event", updates = "K9"), listOf(OpenKnot(7, "Rahul talk", "talk at 4 pm", null, null)), "test", 1)!!.updatesKnotId)
     }
 
     @Test fun badMessageNumberIsIgnored() {
-        assertNull(Reading.draft(chat, mk(9, "task"), emptySet(), "test", 1))
+        assertNull(Reading.draft(chat, mk(9, "task"), emptyList(), "test", 1))
     }
 
     @Test fun promptShowsSpeakersAndTimes() {

@@ -1,5 +1,15 @@
 package com.codefathers.knot.ui.ledger
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.codefathers.knot.act.ActionInput
+import com.codefathers.knot.act.Actions
+import com.codefathers.knot.ui.edit.Fields
+import com.codefathers.knot.ui.edit.FieldsEditor
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -70,7 +80,7 @@ import kotlinx.coroutines.withContext
 private enum class Tab(val label: String) { Owed("Owed to you"), Owe("You owe"), Saved("Saved") }
 
 @Composable
-fun LedgerScreen() {
+fun LedgerScreen(openId: Long? = null, onOpened: () -> Unit = {}) {
     val repo by produceState<KnotRepository?>(null) { value = withContext(Dispatchers.IO) { KnotApp.instance.repository } }
     val owed by remember(repo) { repo?.ledger(Direction.OwedToYou) ?: flowOf(emptyList()) }.collectAsState(emptyList())
     val owe by remember(repo) { repo?.ledger(Direction.YouOwe) ?: flowOf(emptyList()) }.collectAsState(emptyList())
@@ -79,6 +89,14 @@ fun LedgerScreen() {
     var tab by rememberSaveable { mutableStateOf(Tab.Owed) }
     var open by remember { mutableStateOf<Knot?>(null) }
     val list = when (tab) { Tab.Owed -> owed; Tab.Owe -> owe; Tab.Saved -> saved }
+
+    // opened from a reminder: jump straight to that knot
+    LaunchedEffect(openId, repo) {
+        val r = repo ?: return@LaunchedEffect
+        val id = openId ?: return@LaunchedEffect
+        open = withContext(Dispatchers.IO) { r.get(id) }
+        onOpened()
+    }
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -103,8 +121,9 @@ fun LedgerScreen() {
         }
     }
 
-    open?.let { k ->
-        KnotDetail(k, repo, onDismiss = { open = null })
+    open?.let { first ->
+        val live by remember(first.id, repo) { repo?.observe(first.id) ?: flowOf(first) }.collectAsState(first)
+        KnotDetail(live ?: first, repo, onDismiss = { open = null })
     }
 }
 
@@ -227,7 +246,9 @@ private fun EmptyState(tab: Tab, nothingAtAll: Boolean) {
 private fun KnotDetail(k: Knot, repo: KnotRepository?, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val context = LocalContext.current
     var untying by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
     val tight = remember { Animatable(1f) }
 
     LaunchedEffect(untying) {
@@ -258,8 +279,14 @@ private fun KnotDetail(k: Knot, repo: KnotRepository?, onDismiss: () -> Unit) {
                     }
                 }
             }
+            if (editing) {
+                KnotEditor(k, onCancel = { editing = false }, onSave = { new ->
+                    scope.launch { repo?.let { r -> withContext(Dispatchers.IO) { r.update(new) } }; editing = false }
+                })
+                return@Column
+            }
             Text(if (untying) "Untied" else k.title, style = MaterialTheme.typography.headlineSmall)
-            val meta = listOfNotNull(k.counterparty, k.amountPaise?.let(::rupees))
+            val meta = listOfNotNull(k.counterparty, k.amountPaise?.let(::rupees), k.place)
             if (meta.isNotEmpty()) Text(meta.joinToString("  ·  "), style = MaterialTheme.typography.titleMedium)
 
             if (k.dueAt != null) {
@@ -283,7 +310,14 @@ private fun KnotDetail(k: Knot, repo: KnotRepository?, onDismiss: () -> Unit) {
                     Text("“${k.sourceText.trim()}”", style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis)
                 }
             }
+            val actions = remember(k) { Actions.forInput(ActionInput.of(k)) }
+            if (actions.isNotEmpty() && k.status == Status.Open) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (a in actions) AssistChip(onClick = { a.run(context) }, label = { Text(a.label) })
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = { editing = true }, modifier = Modifier.heightIn(min = 52.dp), shape = RoundedCornerShape(16.dp)) { Text("Edit") }
                 OutlinedButton(
                     onClick = { scope.launch { repo?.let { r -> withContext(Dispatchers.IO) { r.delete(k.id) } }; onDismiss() } },
                     modifier = Modifier.heightIn(min = 52.dp),
@@ -300,5 +334,25 @@ private fun KnotDetail(k: Knot, repo: KnotRepository?, onDismiss: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun KnotEditor(k: Knot, onCancel: () -> Unit, onSave: (Knot) -> Unit) {
+    val original = remember(k.id) { Fields.of(k) }
+    var fields by remember(k.id) { mutableStateOf(original) }
+    Text("Edit knot", style = MaterialTheme.typography.headlineSmall)
+    Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        FieldsEditor(fields, onChange = { fields = it }, original = original)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 52.dp)) { Text("Cancel") }
+        Button(
+            onClick = { onSave(fields.applyTo(k)) },
+            enabled = fields.title.isNotBlank(),
+            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+        ) { Text("Save changes", style = MaterialTheme.typography.labelLarge) }
     }
 }

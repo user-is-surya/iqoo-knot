@@ -1,0 +1,94 @@
+package com.codefathers.knot.understand
+
+import com.codefathers.knot.knots.CardType
+import java.time.LocalDate
+
+/** An open knot, as much as we need to tell if a new message is about it. */
+data class OpenKnot(val id: Long, val title: String, val text: String, val due: LocalDate?, val place: String?)
+
+/**
+ * Tells when two things are the same real-world thing: a reminder repeated in a group, a
+ * follow-up, or something already tied. Word overlap on the words that carry meaning, helped
+ * by the due date; no model needed.
+ */
+object Same {
+
+    /** How alike two drafts are, 0..1. */
+    fun score(a: Draft, b: Draft): Double {
+        if (!compatible(a.type, b.type)) return 0.0
+        val j = jaccard(words(a.title + " " + a.text), words(b.title + " " + b.text))
+        val tj = jaccard(words(a.title), words(b.title))
+        val sameDay = a.due != null && b.due != null && a.due.date == b.due.date
+        val clash = a.due != null && b.due != null && a.due.date != b.due.date
+        var s = maxOf(j, tj)
+        if (sameDay) s += 0.2
+        if (clash && a.type != CardType.Event) s -= 0.1 // a moved date is still the same thing for events
+        return s.coerceIn(0.0, 1.0)
+    }
+
+    fun isSame(a: Draft, b: Draft) = score(a, b) >= 0.45
+
+    /**
+     * Adds [d] to [list], folding it into an earlier draft about the same thing. The newest
+     * message wins for the details (a reminder usually repeats or corrects), but nothing known
+     * is lost.
+     */
+    fun mergeInto(list: List<Draft>, d: Draft): List<Draft> {
+        val i = list.indexOfFirst { isSame(it, d) }
+        if (i < 0) return list + d
+        val old = list[i]
+        val (newer, older) = if (d.sourceIndex >= old.sourceIndex) d to old else old to d
+        val merged = newer.copy(
+            due = newer.due ?: older.due,
+            place = newer.place ?: older.place,
+            counterparty = newer.counterparty ?: older.counterparty,
+            amountPaise = newer.amountPaise ?: older.amountPaise,
+            updatesKnotId = newer.updatesKnotId ?: older.updatesKnotId,
+            alreadyTied = newer.alreadyTied || older.alreadyTied,
+            mentions = old.mentions + d.mentions,
+        )
+        return list.toMutableList().also { it[i] = merged }
+    }
+
+    /** The open knot this draft is about, if any. */
+    fun matchOpen(d: Draft, open: List<OpenKnot>): OpenKnot? {
+        val dw = words(d.title + " " + d.text)
+        return open.map { k ->
+            var s = maxOf(jaccard(dw, words(k.title + " " + k.text)), jaccard(words(d.title), words(k.title)))
+            if (d.due != null && k.due == d.due.date) s += 0.2
+            k to s
+        }.filter { it.second >= 0.45 }.maxByOrNull { it.second }?.first
+    }
+
+    /** Nothing new compared with the knot already tied: same day and same place. */
+    fun nothingNew(d: Draft, k: OpenKnot): Boolean =
+        (d.due == null || d.due.date == k.due) && (d.place == null || d.place.equals(k.place, ignoreCase = true))
+
+    private fun compatible(a: CardType, b: CardType): Boolean {
+        if (a == b) return true
+        val loose = setOf(CardType.Task, CardType.Event, CardType.Bill, CardType.Note, CardType.Poll)
+        return a in loose && b in loose
+    }
+
+    fun words(s: String): Set<String> =
+        s.lowercase().split(Regex("[^\\p{L}\\p{M}\\p{N}]+"))
+            .filter { it.length >= 2 && it !in STOP }
+            .map { it.removeSuffix("s") }
+            .toSet()
+
+    private fun jaccard(a: Set<String>, b: Set<String>): Double {
+        if (a.isEmpty() || b.isEmpty()) return 0.0
+        val inter = a.count { it in b }
+        // overlap against the smaller set, so a short reminder still matches the long original;
+        // but with very few words that's too generous ("DBMS record" vs "OS record"), so be strict
+        return if (minOf(a.size, b.size) >= 3) inter.toDouble() / minOf(a.size, b.size)
+        else inter.toDouble() / (a.size + b.size - inter)
+    }
+
+    private val STOP = setOf(
+        "the", "and", "to", "of", "in", "on", "at", "is", "it", "me", "my", "we", "us", "pm", "am", "ok", "ku", "la", "ka", "ki", "ko", "for", "you", "your", "are", "all", "with", "this", "that", "will", "have", "has", "from", "our",
+        "reminder", "remind", "reminding", "again", "pls", "please", "plz", "guys", "everyone", "don", "dont", "forget",
+        "kindly", "once", "more", "just", "also", "only", "today", "tomorrow", "tmrw", "due", "before", "by", "submit",
+        "naalaiku", "nalaiku", "kal", "da", "bro", "sir", "mam", "maam", "ellarum", "sab", "log", "hai", "iruku", "irukku",
+    )
+}

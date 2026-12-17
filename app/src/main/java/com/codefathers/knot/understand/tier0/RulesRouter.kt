@@ -35,6 +35,7 @@ object RulesRouter {
             return Route(CardType.Iou, dir, fromMe != null, "\"${it.value.trim()}\"", bare(t))
         }
 
+        POLL.find(t)?.let { return Route(CardType.Poll, Direction.YouOwe, true, "a poll") }
         REFUND.find(t)?.let { return Route(CardType.Refund, Direction.OwedToYou, true, "\"${it.value.trim()}\"") }
 
         if (has(Entity.Kind.Pnr) || TRAVEL.containsMatchIn(t)) return Route(CardType.Travel, Direction.None, true, "travel details")
@@ -85,6 +86,7 @@ object RulesRouter {
         "(?:i'?ll|i will|will) (?:pay|return|give) (?:you |it |the money |ur money |your money )?back", "pay (?:you|u) back",
         "return (?:your|ur|the) money", "(?:thirupi|thiruppi) (?:tharen|kudukaren|kudukkuren|tharuven)", "(?:wapas|vapas) (?:de dunga|kar dunga|dunga|de dungi|dungi)",
     )
+    private val POLL = rx("select one or more", "select one", "view votes", "poll:", "vote here", "cast your vote")
     private val REFUND = rx("refund(?:ed|s)?", "reversal", "reversed", "will be credited", "credited back", "cashback", "money back")
     private val TRAVEL = rx("pnr", "berth", "coach [a-z]?\\d+", "boarding", "departure", "flight [a-z0-9]{2}\\s?\\d{2,4}", "train no", "bus ticket", "seat no")
     private val WIFI = rx("wi-?fi", "ssid", "hotspot")

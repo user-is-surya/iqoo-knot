@@ -37,9 +37,13 @@ object Reading {
         bills) and useful details (events, venue changes, travel, Wi-Fi, places, reference numbers).
         Read the whole conversation first. Use it for context: who is speaking, what an "ok" or "done" replies to,
         and which earlier plan a message changes. Messages from "me" are the user's own.
+        Each real thing appears once. Groups repeat things: reminders, "don't forget", re-posts, corrections, follow-ups.
+        Give ONE knot for each thing, with the latest details, and m set to the latest message about it.
+        If a thing is already in Open knots, don't make it again: set updates to its id.
+        A poll is a task for the user: type poll, dir you_owe, title "Vote: <question>".
         For each thing, give:
         m: the number of the message it comes from.
-        type: one of refund, delivery, callback, iou, task, bill, event, travel, place, wifi, reference, contact, warranty, document, note.
+        type: one of refund, delivery, callback, iou, task, bill, event, poll, travel, place, wifi, reference, contact, warranty, document, note.
         dir: "owed_to_you" when someone promised the user something; "you_owe" when the user must do or pay something,
         including promises the user made in their own messages; "none" for plain information.
         title: a short, specific English title a person would write, with names and the key detail
@@ -61,7 +65,7 @@ object Reading {
            "required":["m","type","dir","title"],
            "properties":{
              "m":{"type":"integer"},
-             "type":{"type":"string","enum":["refund","delivery","callback","iou","task","bill","event","travel","place","wifi","reference","contact","warranty","document","note"]},
+             "type":{"type":"string","enum":["refund","delivery","callback","iou","task","bill","event","poll","travel","place","wifi","reference","contact","warranty","document","note"]},
              "dir":{"type":"string","enum":["owed_to_you","you_owe","none"]},
              "title":{"type":"string"},
              "who":{"type":["string","null"]},
@@ -72,10 +76,10 @@ object Reading {
     """.trimIndent()
 
     /** Drafts from the model's answer, checked against the transcript. */
-    fun drafts(t: Transcript, knots: List<ModelKnot>, openKnotIds: Set<Long>, model: String, millis: Long?): List<Draft> =
-        knots.mapNotNull { k -> draft(t, k, openKnotIds, model, millis) }.distinctBy { it.sourceIndex to it.title }
+    fun drafts(t: Transcript, knots: List<ModelKnot>, open: List<OpenKnot>, model: String, millis: Long?): List<Draft> =
+        knots.mapNotNull { k -> draft(t, k, open, model, millis) }.fold(emptyList()) { acc, d -> Same.mergeInto(acc, d) }
 
-    fun draft(t: Transcript, k: ModelKnot, openKnotIds: Set<Long>, model: String, millis: Long?): Draft? {
+    fun draft(t: Transcript, k: ModelKnot, open: List<OpenKnot>, model: String, millis: Long?): Draft? {
         val idx = (k.m ?: if (t.lines.size == 1) 1 else return null) - 1
         val line = t.lines.getOrNull(idx) ?: return null
         val base = line.base(t.now)
@@ -105,19 +109,22 @@ object Reading {
         val dateNote: String? = if (phrase != null && due == null) "Couldn't work out \"$phrase\". Set the date by hand." else null
 
         val title = k.title?.trim()?.takeIf { it.length in 3..80 && '{' !in it } ?: quick.title
-        val updates = k.updates?.trim()?.removePrefix("K")?.removePrefix("k")?.toLongOrNull()?.takeIf { it in openKnotIds }
+        val byModel = k.updates?.trim()?.removePrefix("K")?.removePrefix("k")?.toLongOrNull()?.let { id -> open.firstOrNull { it.id == id } }
 
-        return quick.copy(
+        val d = quick.copy(
             type = type, direction = dir, title = title, counterparty = who, due = due,
             filledBy = model, dropped = dropped, modelMillis = millis,
             place = where, speaker = line.speaker, chatTitle = t.chatTitle, sourceIndex = idx,
-            updatesKnotId = updates, dateNote = dateNote, sourceLabel = t.appLabel,
+            dateNote = dateNote, sourceLabel = t.appLabel,
             fullText = if (part != null) line.text else null,
         )
+        // already tied? trust Gemma's pointer, else our own match
+        val match = byModel ?: Same.matchOpen(d, open) ?: return d
+        return d.copy(updatesKnotId = match.id, alreadyTied = Same.nothingNew(d, match))
     }
 
     /** Without the model: the rules' pick of the useful messages. */
-    fun fallback(t: Transcript, limit: Int = 8): List<Draft> =
+    fun fallback(t: Transcript, open: List<OpenKnot> = emptyList(), limit: Int = 8): List<Draft> =
         t.lines.mapIndexed { i, l ->
             Understand.quick(l.text, l.base(t.now), l.fromMe, null, t.appLabel)
                 .copy(speaker = l.speaker, chatTitle = t.chatTitle, sourceIndex = i)
@@ -126,5 +133,7 @@ object Reading {
                 t.lines.size == 1 || d.due != null || (d.type.promise && d.route.confident) ||
                     d.type in setOf(CardType.Event, CardType.Wifi, CardType.Travel, CardType.Bill, CardType.Refund)
                 )
-        }.distinctBy { it.text }.takeLast(limit).reversed()
+        }.fold(emptyList<Draft>()) { acc, d -> Same.mergeInto(acc, d) }
+            .map { d -> Same.matchOpen(d, open)?.let { m -> d.copy(updatesKnotId = m.id, alreadyTied = Same.nothingNew(d, m)) } ?: d }
+            .takeLast(limit).reversed()
 }

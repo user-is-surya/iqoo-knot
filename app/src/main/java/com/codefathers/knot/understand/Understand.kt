@@ -46,6 +46,10 @@ data class Draft(
     val dateNote: String? = null,
     /** The whole message, when [text] is only the part this knot is about. */
     val fullText: String? = null,
+    /** How many messages on screen were about this same thing (reminders, repeats). */
+    val mentions: Int = 1,
+    /** It's already in the ledger and this adds nothing new. */
+    val alreadyTied: Boolean = false,
 ) {
     /** OTPs and Aadhaar numbers are never saved. */
     val blockedReason: String?
@@ -87,7 +91,7 @@ data class Draft(
 
     private companion object {
         val REF_KINDS = setOf(
-            Entity.Kind.Pnr, Entity.Kind.UpiRef, Entity.Kind.Ifsc, Entity.Kind.Gstin, Entity.Kind.OrderId,
+            Entity.Kind.Pnr, Entity.Kind.UpiRef, Entity.Kind.UpiId, Entity.Kind.Ifsc, Entity.Kind.Gstin, Entity.Kind.OrderId,
             Entity.Kind.WifiName, Entity.Kind.WifiPassword, Entity.Kind.Phone, Entity.Kind.Email, Entity.Kind.Url,
         )
     }

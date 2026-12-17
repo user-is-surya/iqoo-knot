@@ -9,6 +9,7 @@ enum class CardType(val label: String, val promise: Boolean) {
     Task("Task", true),
     Bill("Bill", true),
     Event("Event", false),
+    Poll("Poll", true),
     Travel("Travel", false),
     Place("Place", false),
     Wifi("Wi-Fi", false),

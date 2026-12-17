@@ -1,6 +1,20 @@
 package com.codefathers.knot.ui.sheet
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AssistChip
+import androidx.core.content.ContextCompat
+import com.codefathers.knot.act.ActionInput
+import com.codefathers.knot.act.Actions
+import com.codefathers.knot.ui.components.localOf
+import com.codefathers.knot.ui.edit.Fields
+import com.codefathers.knot.ui.edit.FieldsEditor
+import com.codefathers.knot.understand.OpenKnot
+import com.codefathers.knot.understand.Same
 import android.provider.Settings
 import android.util.Log
 import androidx.compose.animation.AnimatedContent
@@ -112,38 +126,42 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
     val now = remember { LocalDateTime.ofInstant(Instant.ofEpochMilli(capture.receivedAt), ZoneId.systemDefault()) }
 
     val transcript = remember { buildTranscript(capture, now) }
-    val drafts = remember { mutableStateListOf<Draft>().apply { addAll(Reading.fallback(transcript)) } }
+    var drafts by remember { mutableStateOf(Reading.fallback(transcript)) }
     var status by remember { mutableStateOf<ReadStatus>(if (Gemma.available(context)) ReadStatus.Rules else ReadStatus.NoModel) }
-    val openTitles = remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
+    var openTitles by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
     var editing by remember { mutableStateOf<Draft?>(null) }
     val tied = remember { mutableStateListOf<Draft>() }
     var closing by remember { mutableStateOf(false) }
+    val notifyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     LaunchedEffect(Unit) {
+        val openKnots = withContext(Dispatchers.IO) { KnotApp.instance.repository.recentOpen() }
+        val open = openKnots.map { k -> OpenKnot(k.id, k.title, k.sourceText, k.dueAt?.let { localOf(it).toLocalDate() }, k.place) }
+        openTitles = openKnots.associate { it.id to it.title }
+        if (status == ReadStatus.Rules || status == ReadStatus.NoModel) drafts = Reading.fallback(transcript, open)
         Log.i(TAG, "transcript lines=${transcript.lines.size} chat=${transcript.isChat} mine=${transcript.lines.count { it.speaker == ChatLine.ME }} " +
-            "named=${transcript.lines.count { it.speaker != null && it.speaker != ChatLine.ME }} rules=${drafts.size}")
+            "named=${transcript.lines.count { it.speaker != null && it.speaker != ChatLine.ME }} rules=${drafts.size} open=${open.size}")
         if (status == ReadStatus.NoModel || transcript.lines.isEmpty()) return@LaunchedEffect
-        val open = withContext(Dispatchers.IO) { KnotApp.instance.repository.recentOpen() }
-        openTitles.value = open.associate { it.id to it.title }
-        val openForModel = open.map { k ->
-            k.id to (k.title + (k.dueAt?.let { " (due ${fmtDay(com.codefathers.knot.ui.components.localOf(it).toLocalDate())})" } ?: ""))
+
+        val openForModel = openKnots.map { k ->
+            k.id to (k.title + (k.dueAt?.let { " (due ${fmtDay(localOf(it).toLocalDate())})" } ?: ""))
         }
-        val prompt = transcript.render(openForModel)
         status = ReadStatus.Reading
         var first = true
-        Gemma.read(context, prompt).collect { e ->
+        Gemma.read(context, transcript.render(openForModel)).collect { e ->
             when (e) {
                 is ReadEvent.Loading -> status = ReadStatus.Loading(e.model)
                 is ReadEvent.Found -> {
                     status = ReadStatus.Reading
-                    val d = Reading.draft(transcript, e.knot, open.map { it.id }.toSet(), Gemma.currentLabel(), null) ?: return@collect
-                    if (first) { drafts.clear(); first = false }
-                    if (drafts.none { it.sourceIndex == d.sourceIndex && it.title == d.title }) drafts += d
+                    val d = Reading.draft(transcript, e.knot, open, Gemma.currentLabel(), null) ?: return@collect
+                    drafts = Same.mergeInto(if (first) emptyList() else drafts, d)
+                    first = false
                 }
                 is ReadEvent.Done -> {
                     status = ReadStatus.Done(e.model, ((e.loadMs ?: 0) + e.totalMs) / 1000.0, e.count)
                     // Gemma looked and found nothing: say so instead of showing the rules' guesses
-                    if (e.count == 0 && transcript.isChat) drafts.clear()
+                    if (e.count == 0 && transcript.isChat) drafts = emptyList()
+                    Log.i(TAG, "shown=${drafts.size} merged=${drafts.sumOf { it.mentions - 1 }} already=${drafts.count { it.alreadyTied }} updates=${drafts.count { it.updatesKnotId != null }}")
                 }
                 is ReadEvent.Failed -> status = if (e.reason == "no model") ReadStatus.NoModel else ReadStatus.Failed(e.reason)
             }
@@ -153,14 +171,17 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
     fun tie(d: Draft) {
         if (d in tied) return
         tied += d
+        if (Build.VERSION.SDK_INT >= 33 && d.due != null &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         scope.launch {
-            val repo = withContext(Dispatchers.IO) { KnotApp.instance.repository }
             withContext(Dispatchers.IO) {
+                val repo = KnotApp.instance.repository
                 val knot = d.toKnot()
                 if (d.updatesKnotId != null) repo.applyUpdate(d.updatesKnotId, knot) else repo.tie(knot)
             }
             editing = null
-            val left = drafts.count { it !in tied }
+            val left = drafts.count { it !in tied && !it.alreadyTied }
             if (left == 0) { closing = true; delay(1300); onClose() }
         }
     }
@@ -184,11 +205,10 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
             val edit = editing
             when {
                 capture.text.isBlank() -> NothingCame(capture.mode == CaptureMode.Screen, capture, onClose)
-                closing -> TiedView(drafts.lastOrNull()?.title ?: "", drafts.size)
-                edit != null -> DraftEditor(edit, from, onBack = { editing = null }, onTie = { tie(it) }, onChange = { new ->
-                    val i = drafts.indexOf(edit)
-                    if (i >= 0) drafts[i] = new
-                    editing = new
+                closing -> TiedView(tied.lastOrNull()?.title ?: "", tied.size)
+                edit != null -> DraftEditor(edit, from, onBack = { editing = null }, onTie = { new ->
+                    drafts = drafts.map { if (it == edit) new else it }
+                    tie(new)
                 })
                 else -> FoundList(
                     drafts = drafts.filter { it !in tied },
@@ -201,9 +221,9 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
                     },
                     from = from,
                     transcript = transcript,
-                    openTitles = openTitles.value,
+                    openTitles = openTitles,
                     onTie = { tie(it) },
-                    onTieAll = { drafts.filter { it !in tied }.forEach { tie(it) } },
+                    onTieAll = { drafts.filter { it !in tied && !it.alreadyTied }.forEach { tie(it) } },
                     onOpen = { editing = it },
                     onClose = onClose,
                 )
@@ -278,18 +298,44 @@ private fun FoundList(
         return
     }
 
+    val fresh = drafts.filter { !it.alreadyTied }
     Column(
-        Modifier.heightIn(max = 470.dp).verticalScroll(rememberScrollState()),
+        Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        for (d in drafts) {
-            FoundCard(d, d.updatesKnotId?.let { openTitles[it] }, onTie = { onTie(d) }, onOpen = { onOpen(d) })
+        for (d in fresh) FoundCard(d, d.updatesKnotId?.let { openTitles[it] }, onTie = { onTie(d) }, onOpen = { onOpen(d) })
+        val old = drafts.filter { it.alreadyTied }
+        if (old.isNotEmpty()) {
+            Text(
+                "Already in your knots",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            for (d in old) AlreadyRow(d, d.updatesKnotId?.let { openTitles[it] } ?: d.title, onOpen = { onOpen(d) })
         }
     }
-    if (drafts.size > 1) {
-        PrimaryButton("Tie all ${drafts.size}", onTieAll)
-    }
+    if (fresh.size > 1) PrimaryButton("Tie all ${fresh.size}", onTieAll)
     PrivacyLine(if (transcript.isChat) "Only this screen was read, because you asked. It stays on this phone." else "Read and kept on this phone. Nothing was sent anywhere.")
+}
+
+@Composable
+private fun AlreadyRow(d: Draft, title: String, onOpen: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        KnotGlyph(KnotColors.Untied, Modifier.size(18.dp), tight = 1f)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                if (d.mentions > 1) "Mentioned ${d.mentions} times here, nothing new" else "Nothing new here",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text("Edit", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    }
 }
 
 @Composable
@@ -324,6 +370,7 @@ private fun pretty(label: String?): String = when {
 
 @Composable
 private fun FoundCard(d: Draft, updatesTitle: String?, onTie: () -> Unit, onOpen: () -> Unit) {
+    val context = LocalContext.current
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = RoundedCornerShape(20.dp),
@@ -335,6 +382,10 @@ private fun FoundCard(d: Draft, updatesTitle: String?, onTie: () -> Unit, onOpen
                 if (d.direction != Direction.None) {
                     Spacer(Modifier.width(8.dp))
                     Text(d.direction.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                }
+                if (d.mentions > 1) {
+                    Spacer(Modifier.width(8.dp))
+                    Text("· said ${d.mentions} times", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Text(d.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -358,7 +409,13 @@ private fun FoundCard(d: Draft, updatesTitle: String?, onTie: () -> Unit, onOpen
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+            val actions = remember(d) { Actions.forInput(ActionInput.of(d)).filter { it.id != "share" } }
+            if (actions.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (a in actions) AssistChip(onClick = { a.run(context) }, label = { Text(a.label) })
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 2.dp)) {
                 OutlinedButton(onClick = onOpen, shape = RoundedCornerShape(14.dp)) { Text("Edit") }
                 Button(
                     onClick = onTie,
@@ -378,120 +435,48 @@ private fun FoundCard(d: Draft, updatesTitle: String?, onTie: () -> Unit, onOpen
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DraftEditor(draft: Draft, from: String?, onBack: () -> Unit, onTie: (Draft) -> Unit, onChange: (Draft) -> Unit) {
-    var pickingDate by remember { mutableStateOf(false) }
+private fun DraftEditor(draft: Draft, from: String?, onBack: () -> Unit, onTie: (Draft) -> Unit) {
+    val original = remember(draft) { Fields.of(draft) }
+    var fields by remember(draft) { mutableStateOf(original) }
 
-    SheetHeader("Tie a knot", from)
+    SheetHeader(if (draft.updatesKnotId != null) "Update the knot" else "Tie a knot", from)
+    Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TypePill(draft.type.label)
+        FieldsEditor(fields, onChange = { fields = it }, original = original)
 
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        val options = listOf(Direction.OwedToYou to "Owed to you", Direction.YouOwe to "You owe", Direction.None to "Just save")
-        options.forEachIndexed { i, (dir, label) ->
-            SegmentedButton(
-                selected = draft.direction == dir,
-                onClick = { onChange(draft.copy(direction = dir)) },
-                shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                label = { Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1) },
+        val refs = draft.refs.filter { it.kind != Entity.Kind.WifiPassword }
+        if (refs.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (r in refs) RefChip(refLabel(r.kind), r.value)
+            }
+        }
+        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+            val who = when (draft.speaker) { null -> null; ChatLine.ME -> "You"; else -> draft.speaker }
+            Text(
+                (who?.let { "$it: " } ?: "") + "“${(draft.fullText ?: draft.text).trim()}”",
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 6,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(14.dp),
             )
         }
     }
-
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        TypePill(draft.type.label)
-        BasicTextField(
-            value = draft.title,
-            onValueChange = { onChange(draft.copy(title = it)) },
-            textStyle = MaterialTheme.typography.headlineSmall.copy(color = MaterialTheme.colorScheme.onSurface),
-            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        val facts = listOfNotNull(draft.counterparty, draft.amountPaise?.let(::rupees), draft.place)
-        if (facts.isNotEmpty()) {
-            Text(facts.joinToString("  ·  "), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-
-    DueCard(draft, onChangeBase = { pickingDate = true })
-
-    val refs = draft.refs.filter { it.kind != Entity.Kind.WifiPassword }
-    if (refs.isNotEmpty()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (r in refs) RefChip(refLabel(r.kind), r.value)
-        }
-    }
-
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-        val who = when (draft.speaker) { null -> null; ChatLine.ME -> "You"; else -> draft.speaker }
-        Text(
-            (who?.let { "$it: " } ?: "") + "“${draft.text.trim()}”",
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 5,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(14.dp),
-        )
-    }
-
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 52.dp)) { Text("Back") }
         Button(
-            onClick = { onTie(draft.copy(title = draft.title.trim().ifEmpty { draft.type.label })) },
+            onClick = { onTie(fields.applyTo(draft)) },
             modifier = Modifier.weight(1f).heightIn(min = 52.dp),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
         ) {
-            Text(if (draft.direction == Direction.None) "Save it" else "Tie it", style = MaterialTheme.typography.labelLarge)
-        }
-    }
-
-    if (pickingDate) {
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = draft.base.at.toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        )
-        DatePickerDialog(
-            onDismissRequest = { pickingDate = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let { ms ->
-                        val day = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
-                        val base = BaseTime(day.atTime(draft.base.at.toLocalTime()), fromMessage = true)
-                        val due = draft.due?.phrase?.let { DateEngine.due(it, base) } ?: DateEngine.due(draft.text, base)
-                        onChange(draft.copy(base = base, due = due, dateNote = null))
-                    }
-                    pickingDate = false
-                }) { Text("Use this date") }
-            },
-            dismissButton = { TextButton(onClick = { pickingDate = false }) { Text("Cancel") } },
-        ) {
-            DatePicker(pickerState, title = { Text("When was this written?", Modifier.padding(start = 24.dp, top = 16.dp)) })
-        }
-    }
-}
-
-@Composable
-private fun DueCard(draft: Draft, onChangeBase: () -> Unit) {
-    val due = draft.due
-    val base = draft.base
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp)),
-    ) {
-        Box(Modifier.width(5.dp).fillMaxHeight().background(KnotColors.Saffron, RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)))
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (due != null) {
-                Text("Due ${fmtDay(due.date)}${due.time?.let { ", ${fmtTime(it)}" } ?: ""}", style = MaterialTheme.typography.titleLarge)
-                Text(due.explanation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                Text("No date found", style = MaterialTheme.typography.titleMedium)
-            }
-            draft.dateNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
             Text(
-                "Counted from: ${base.label}${if (base.fromMessage) "" else " (today)"}.  Change",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable(onClick = onChangeBase).padding(top = 4.dp),
+                when {
+                    draft.updatesKnotId != null -> "Update it"
+                    fields.direction == Direction.None -> "Save it"
+                    else -> "Tie it"
+                },
+                style = MaterialTheme.typography.labelLarge,
             )
         }
     }
