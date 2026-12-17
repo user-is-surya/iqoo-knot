@@ -35,6 +35,8 @@
     </queries>
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- brings the sheet back after it steps aside to vote in a poll -->
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Untie from SMS only, asked for when the user switches it on -->
@@ -165,6 +167,7 @@
         <activity
             android:name=".capture.AssistActivity"
             android:excludeFromRecents="true"
+            android:taskAffinity="com.codefathers.knot.assist"
             android:exported="false"
             android:theme="@style/Theme.Knot.Sheet" />
 

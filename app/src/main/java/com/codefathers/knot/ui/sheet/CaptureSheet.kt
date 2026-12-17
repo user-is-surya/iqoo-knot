@@ -546,6 +546,11 @@ private fun FoundCard(d: Draft, updatesTitle: String?, poll: PollInfo?, onTie: (
 @Composable
 private fun PollVote(poll: PollInfo) {
     val scope = rememberCoroutineScope()
+    val activity = LocalContext.current.let { c ->
+        var x: android.content.Context? = c
+        while (x is android.content.ContextWrapper && x !is android.app.Activity) x = x.baseContext
+        x as? android.app.Activity
+    }
     var voted by remember(poll) { mutableStateOf(poll.options.filter { it.mine }.map { it.label }.toSet()) }
     var note by remember { mutableStateOf<String?>(null) }
     Text(if (poll.multi) "Tap to vote (you can pick more than one)" else "Tap to vote", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -556,14 +561,27 @@ private fun PollVote(poll: PollInfo) {
                 selected = on,
                 onClick = {
                     if (on) return@FilterChip
+                    val reader = KnotReaderService.active
+                    if (reader == null) { note = "Turn on Knot screen reading to vote from here."; return@FilterChip }
+                    note = "Voting…"
                     scope.launch {
-                        val ok = withContext(Dispatchers.Default) { KnotReaderService.active?.vote(poll.question, o.label) ?: false }
-                        if (ok) {
-                            voted = if (poll.multi) voted + o.label else setOf(o.label)
-                            note = "Voted for ${o.label}"
-                            com.codefathers.knot.lab.Lab.logAsync("vote", null, poll.question.take(80), o.label)
-                        } else {
-                            note = "Couldn't reach the poll. Keep it on screen and try again."
+                        var r = withContext(Dispatchers.Default) { reader.vote(poll.question, o.label) }
+                        if (r == KnotReaderService.Vote.Hidden) {
+                            // our own sheet covers the chat: step aside, vote, come back
+                            val act = activity
+                            act?.moveTaskToBack(true)
+                            r = reader.voteWhenVisible(poll.question, o.label)
+                            delay(700) // long enough to see the tick land in the chat
+                            act?.let { reader.bringBack(it.taskId) }
+                        }
+                        when (r) {
+                            KnotReaderService.Vote.Done -> {
+                                voted = if (poll.multi) voted + o.label else setOf(o.label)
+                                note = "Voted for ${o.label}"
+                                com.codefathers.knot.lab.Lab.logAsync("vote", null, poll.question.take(80), o.label)
+                            }
+                            KnotReaderService.Vote.NotFound -> note = "The poll scrolled out of view. Scroll back to it and try again."
+                            else -> note = "Couldn't reach the poll. Open the chat with the poll and try again."
                         }
                     }
                 },

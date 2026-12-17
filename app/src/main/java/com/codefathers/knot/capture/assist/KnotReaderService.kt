@@ -49,6 +49,7 @@ class KnotReaderService : AccessibilityService() {
                 w.root?.packageName?.toString().let { it != null && it != packageName }
         } ?: return null
         val root = window.root ?: return null
+        lastPackage = root.packageName?.toString()
         val lines = ArrayList<String>()
         val pieces = ArrayList<ScreenNode>()
         var nodes = 0
@@ -107,20 +108,47 @@ class KnotReaderService : AccessibilityService() {
      * Only ever called from the user's own tap on that option in Knot. Returns true when the
      * option shows as ticked afterwards.
      */
-    fun vote(question: String, option: String): Boolean {
-        val window = windows.firstOrNull { w -> w.type == AccessibilityWindowInfo.TYPE_APPLICATION && w.root?.packageName?.toString() != packageName } ?: return false
-        val list = messageList(window.root ?: return false) ?: return false
+    enum class Vote { Done, Hidden, NotFound, Failed }
+
+    /**
+     * Votes in a poll on screen: finds the row with this question and taps the option's checkbox.
+     * Only ever called from the user's own tap on that option in Knot. Hidden means the chat is
+     * covered (by Knot's own sheet): Android doesn't let us reach windows that are fully covered.
+     */
+    fun vote(question: String, option: String, pkg: String? = lastPackage): Vote {
+        val window = windows.firstOrNull { w -> w.root?.packageName?.toString().let { it != null && it != packageName && (pkg == null || it == pkg) } }
+        if (window == null) { Log.i(TAG, "vote: chat window hidden (windows=${windows.size})"); return Vote.Hidden }
+        val list = messageList(window.root ?: return Vote.Hidden)
+        if (list == null) { Log.w(TAG, "vote: no message list"); return Vote.NotFound }
         for (i in 0 until list.childCount) {
             val row = list.getChild(i) ?: continue
             if (!hasText(row, question)) continue
-            val box = findCheckBox(row, option) ?: continue
-            if (box.isChecked) { Log.i(TAG, "vote already set"); return true }
+            val box = findCheckBox(row, option)
+            if (box == null) { Log.w(TAG, "vote: option not found in poll"); return Vote.NotFound }
+            if (box.isChecked) { Log.i(TAG, "vote already set"); return Vote.Done }
             val ok = box.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             Log.i(TAG, "vote clicked=$ok")
-            return ok
+            return if (ok) Vote.Done else Vote.Failed
         }
-        Log.w(TAG, "vote: poll not on screen")
-        return false
+        Log.w(TAG, "vote: poll not on screen (rows=${list.childCount})")
+        return Vote.NotFound
+    }
+
+    /** After Knot's sheet steps aside: wait for the chat to be reachable (up to ~2.5 s), then vote. */
+    suspend fun voteWhenVisible(question: String, option: String, pkg: String? = lastPackage): Vote {
+        var last = Vote.Hidden
+        repeat(12) {
+            kotlinx.coroutines.delay(200)
+            last = vote(question, option, pkg)
+            if (last != Vote.Hidden) return last
+        }
+        return last
+    }
+
+    /** Brings Knot's sheet back after voting. Allowed from the background because this is a bound accessibility service. */
+    fun bringBack(taskId: Int) {
+        runCatching { getSystemService(android.app.ActivityManager::class.java).moveTaskToFront(taskId, 0) }
+            .onFailure { Log.w(TAG, "bring back failed: ${it.javaClass.simpleName}") }
     }
 
     private fun hasText(n: AccessibilityNodeInfo?, s: String): Boolean {
@@ -192,5 +220,7 @@ class KnotReaderService : AccessibilityService() {
         private const val MAX_CHARS = 20_000
 
         @Volatile var active: KnotReaderService? = null
+        /** The app the last screen read came from, so a vote goes back to the same chat. */
+        @Volatile var lastPackage: String? = null
     }
 }
