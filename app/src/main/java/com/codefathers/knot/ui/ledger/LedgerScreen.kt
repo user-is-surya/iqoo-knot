@@ -83,7 +83,7 @@ import kotlinx.coroutines.withContext
 private enum class Tab(val label: String) { Owed("Owed to you"), Owe("You owe"), Saved("Saved") }
 
 @Composable
-fun LedgerScreen(openId: Long? = null, onOpened: () -> Unit = {}, onSettings: () -> Unit = {}) {
+fun LedgerScreen(openId: Long? = null, onOpened: () -> Unit = {}, onSettings: () -> Unit = {}, onAsk: () -> Unit = {}) {
     val repo by produceState<KnotRepository?>(null) { value = withContext(Dispatchers.IO) { KnotApp.instance.repository } }
     val owed by remember(repo) { repo?.ledger(Direction.OwedToYou) ?: flowOf(emptyList()) }.collectAsState(emptyList())
     val owe by remember(repo) { repo?.ledger(Direction.YouOwe) ?: flowOf(emptyList()) }.collectAsState(emptyList())
@@ -108,6 +108,14 @@ fun LedgerScreen(openId: Long? = null, onOpened: () -> Unit = {}, onSettings: ()
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { Header(owed, owe, onSettings) }
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth().clickable(onClick = onAsk),
+                ) {
+                    Text("Ask Knot: \"rahul wifi password?\"", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                }
+            }
             item { SweepCard(repo) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) {

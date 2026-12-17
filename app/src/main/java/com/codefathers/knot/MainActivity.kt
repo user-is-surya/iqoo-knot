@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import com.codefathers.knot.promise.Reminders
 import com.codefathers.knot.ui.ledger.LedgerScreen
 import com.codefathers.knot.ui.settings.SettingsScreen
+import com.codefathers.knot.ui.ask.AskScreen
 import com.codefathers.knot.ui.theme.KnotTheme
 
 class MainActivity : ComponentActivity() {
@@ -24,7 +25,11 @@ class MainActivity : ComponentActivity() {
             KnotTheme {
                 when (screen.value) {
                     "settings" -> SettingsScreen(onBack = { screen.value = "ledger" })
-                    else -> LedgerScreen(openId.value, onOpened = { openId.value = null }, onSettings = { screen.value = "settings" })
+                    "ask" -> AskScreen(onBack = { screen.value = "ledger" }, onOpenKnot = { id -> openId.value = id; screen.value = "ledger" })
+                    else -> LedgerScreen(
+                        openId.value, onOpened = { openId.value = null },
+                        onSettings = { screen.value = "settings" }, onAsk = { screen.value = "ask" },
+                    )
                 }
             }
         }

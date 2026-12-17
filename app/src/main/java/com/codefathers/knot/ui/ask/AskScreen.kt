@@ -1,0 +1,169 @@
+package com.codefathers.knot.ui.ask
+
+import android.content.Intent
+import android.speech.RecognizerIntent
+import android.util.Log
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.codefathers.knot.KnotApp
+import com.codefathers.knot.knots.Knot
+import com.codefathers.knot.knots.Status
+import com.codefathers.knot.ui.theme.KnotColors
+import com.codefathers.knot.ui.components.dueLabel
+import com.codefathers.knot.understand.Ask
+import com.codefathers.knot.understand.AskAnswer
+import com.codefathers.knot.understand.llm.Gemma
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+
+private const val TAG = "Knot.Ask"
+
+/** Ask Knot: questions about your knots, answered on the phone, each answer showing its source. */
+@Composable
+fun AskScreen(onBack: () -> Unit, onOpenKnot: (Long) -> Unit) {
+    BackHandler(onBack = onBack)
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var q by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var answer by remember { mutableStateOf<AskAnswer?>(null) }
+
+    fun ask(question: String) {
+        if (question.isBlank()) return
+        busy = true; answer = null
+        scope.launch {
+            val t0 = System.currentTimeMillis()
+            val repo = KnotApp.instance.repository
+            val open = withContext(Dispatchers.IO) { repo.recentOpen(200) }
+            val a = Ask.exact(question, open, LocalDate.now()) ?: run {
+                val hits = Ask.rank(question, withContext(Dispatchers.IO) { repo.search(Ask.keywords(question).joinToString(" ")) })
+                when {
+                    hits.isEmpty() -> AskAnswer("I couldn't find that in your knots.", emptyList(), true)
+                    else -> Ask.direct(question, hits[0]) ?: run {
+                        val worded = if (Gemma.available(context)) Gemma.answer(context, Ask.SYSTEM, "Knots:\n${Ask.facts(hits)}\n\nQuestion: $question") else null
+                        AskAnswer(worded ?: hits[0].title, hits.take(3), worded == null)
+                    }
+                }
+            }
+            Log.i(TAG, "kind=${Ask.kind(question)} sources=${a.sources.size} exact=${a.exact} ms=${System.currentTimeMillis() - t0}")
+            answer = a; busy = false
+        }
+    }
+
+    val speak = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val said = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!said.isNullOrBlank()) { q = said; ask(said) }
+    }
+
+    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.safeDrawingPadding().imePadding(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                TextButton(onClick = onBack) { Text("Back") }
+                Text("Ask Knot", style = MaterialTheme.typography.headlineLarge)
+                Text("Answers come from your knots, on this phone. Works offline.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            item {
+                OutlinedTextField(
+                    value = q, onValueChange = { q = it },
+                    placeholder = { Text("rahul wifi password? / what's due this week?") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { ask(q) }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+                    AssistChip(onClick = { ask(q) }, label = { Text("Ask") })
+                    AssistChip(onClick = {
+                        runCatching {
+                            speak.launch(
+                                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                    .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Ask Knot"),
+                            )
+                        }
+                    }, label = { Text("Speak") })
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                    for (s in listOf("What's due this week?", "How much do people owe me?", "What do I owe?")) {
+                        AssistChip(onClick = { q = s; ask(s) }, label = { Text(s, maxLines = 1) })
+                    }
+                }
+            }
+            if (busy) item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary) }
+            answer?.let { a ->
+                item {
+                    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(a.text, style = MaterialTheme.typography.titleMedium)
+                            if (a.sources.isNotEmpty()) Text(
+                                if (a.exact) "Straight from your knots" else "Worded by Gemma from the knots below",
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                items(a.sources, key = { it.id }) { k -> SourceRow(k) { onOpenKnot(k.id) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceRow(k: Knot, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(k.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val sub = listOfNotNull(
+                k.counterparty, k.dueAt?.let { dueLabel(it, k.dueHasTime).text }, k.sourceLabel?.let { "from $it" },
+                if (k.status == Status.Done) "untied" else null,
+            )
+            if (sub.isNotEmpty()) Text(sub.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(8.dp))
+        Text("Open", style = MaterialTheme.typography.labelLarge, color = KnotColors.Untied)
+    }
+}

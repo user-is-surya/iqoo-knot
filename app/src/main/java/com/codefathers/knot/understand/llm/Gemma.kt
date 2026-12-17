@@ -217,6 +217,34 @@ object Gemma {
         }
     }
 
+    /** A one-off answer in plain text, with its own instructions (Ask Knot, follow-up drafts). */
+    suspend fun answer(context: Context, system: String, user: String, maxTokens: Int = 160): String? = withContext(Dispatchers.Default) {
+        val app = context.applicationContext
+        lock.withLock {
+            val t0 = SystemClock.elapsedRealtime()
+            val spec = ensureLoaded(app) ?: return@withLock null
+            try {
+                engine!!.createConversation(
+                    ConversationConfig(
+                        systemInstruction = Contents.of(system),
+                        samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
+                        maxOutputToken = maxTokens,
+                    ),
+                ).use { c ->
+                    val out = c.sendMessage(Message.user(user)).toString().trim()
+                    Log.i(TAG, "answer model=${spec.label} ms=${SystemClock.elapsedRealtime() - t0} chars=${out.length}")
+                    com.codefathers.knot.lab.DebugTrace.write(app, "answer", "SYSTEM\n$system\n\nUSER\n$user\n\nANSWER\n$out")
+                    out
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "answer failed: ${t.javaClass.simpleName}")
+                null
+            } finally {
+                scheduleRelease()
+            }
+        }
+    }
+
     private fun ensureLoaded(context: Context, vision: Boolean = false): ModelSpec? {
         releaseJob?.cancel()
         loaded?.let { if (!vision || withVision) return it; release() }

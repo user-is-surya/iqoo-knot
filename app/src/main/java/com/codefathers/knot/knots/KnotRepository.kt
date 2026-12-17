@@ -35,7 +35,7 @@ class KnotRepository(private val dao: KnotDao) {
         Log.i(TAG, "untie id=$id auto=${note != null}")
     }
 
-    suspend fun recentOpen() = dao.recentOpen()
+    suspend fun recentOpen(limit: Int = 12) = dao.recentOpen(limit)
 
     /**
      * A new message about an open knot: if it says the promise was kept, untie it; otherwise
