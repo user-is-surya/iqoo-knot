@@ -20,10 +20,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val prefs = getSharedPreferences("knot", MODE_PRIVATE)
+        if (!prefs.getBoolean("setup_seen", false) && !com.codefathers.knot.ui.onboarding.Setup.allRequiredDone(this)) screen.value = "setup"
         take(intent)
         setContent {
             KnotTheme {
                 when (screen.value) {
+                    "setup" -> com.codefathers.knot.ui.onboarding.SetupScreen(onDone = {
+                        val first = !prefs.getBoolean("setup_seen", false)
+                        prefs.edit().putBoolean("setup_seen", true).apply(); screen.value = if (first) "ledger" else "settings"
+                    })
                     "settings" -> SettingsScreen(onBack = { screen.value = "ledger" }, onOpen = { screen.value = it })
                     "privacy" -> com.codefathers.knot.ui.trust.PrivacyScreen(onBack = { screen.value = "settings" })
                     "lab" -> com.codefathers.knot.ui.trust.LabScreen(onBack = { screen.value = "settings" })

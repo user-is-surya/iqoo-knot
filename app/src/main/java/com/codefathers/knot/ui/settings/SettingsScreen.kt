@@ -86,12 +86,14 @@ fun SettingsScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, onFeatureN
                 )
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    for ((label, route) in listOf("Privacy" to "privacy", "Activity" to "activity", "Lab" to "lab")) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(16.dp),
-                            onClick = { onOpen(route) }, modifier = Modifier.weight(1f),
-                        ) { Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(vertical = 16.dp, horizontal = 14.dp)) }
+                for (pair in listOf(listOf("Set up" to "setup", "Privacy" to "privacy"), listOf("Activity" to "activity", "Lab" to "lab"))) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                        for ((label, route) in pair) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(16.dp),
+                                onClick = { onOpen(route) }, modifier = Modifier.weight(1f),
+                            ) { Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(vertical = 16.dp, horizontal = 14.dp)) }
+                        }
                     }
                 }
                 Text("Helpers", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
