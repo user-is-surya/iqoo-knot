@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Knot's screen reader. It listens to no events; it reads the app on screen only
+  when you hold the side key (Hold to Knot), and never reads password fields.
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeAnnouncement"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/reader_description"
+    android:isAccessibilityTool="false"
+    android:notificationTimeout="1000"
+    android:summary="@string/reader_summary" />

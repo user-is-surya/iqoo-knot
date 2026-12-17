@@ -57,12 +57,25 @@ class KnotSessionService : VoiceInteractionSessionService() {
 class KnotSession(context: Context) : VoiceInteractionSession(context) {
 
     private var waitingForReshow = false
+    private var handled = false
 
     override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
         val withAssist = showFlags and SHOW_WITH_ASSIST != 0
         val reshown = args?.getBoolean(ARG_RESHOWN) == true
         Log.i(TAG, "onShow flags=$showFlags withAssist=$withAssist reshown=$reshown")
+        handled = false
+
+        // 1. Knot's own screen reader, if the user turned it on (works on One UI 9)
+        val read = KnotReaderService.active?.readTopApp()
+        if (read != null) {
+            Log.i(TAG, "reader from=${read.sourcePackage} nodes=${read.nodes} len=${read.text.length}")
+            handled = true
+            openSheet(read.text, read.sourcePackage)
+            return
+        }
+
+        // 2. the standard assistant route, for phones that hand the screen to us
         if (!withAssist && !reshown) {
             waitingForReshow = KnotAssistService.reshowWithScreen()
             Log.i(TAG, "asked again with the screen: $waitingForReshow")
@@ -75,6 +88,7 @@ class KnotSession(context: Context) : VoiceInteractionSession(context) {
         val structure = state.assistStructure
         Log.i(TAG, "onHandleAssist index=${state.index} count=${state.count} structure=${structure != null} " +
             "content=${state.assistContent != null}")
+        if (handled) return // the reader already got it
         if (waitingForReshow) return // the second show brings the screen
         if (state.index != 0) return // only the top activity
         if (structure == null) {

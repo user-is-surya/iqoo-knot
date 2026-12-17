@@ -1,5 +1,9 @@
 package com.codefathers.knot.ui.sheet
 
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.ui.platform.LocalContext
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -79,7 +83,13 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    capture.text.ifBlank { "Nothing came through. This app didn't share the selected text." },
+                    capture.text.ifBlank {
+                        if (capture.mode == CaptureMode.Screen) {
+                            "Knot couldn't read this screen. Turn on Knot screen reading once, and holding the side key will work in any app."
+                        } else {
+                            "Nothing came through. This app didn't share the selected text."
+                        }
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier
                         .heightIn(max = 220.dp)
@@ -88,13 +98,22 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
                 )
             }
 
+            val context = LocalContext.current
+            val needsReader = capture.mode == CaptureMode.Screen && capture.text.isBlank()
             Button(
-                onClick = onClose,
+                onClick = {
+                    if (needsReader) {
+                        context.startActivity(
+                            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                    onClose()
+                },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
             ) {
-                Text("Close", style = MaterialTheme.typography.labelLarge)
+                Text(if (needsReader) "Turn on screen reading" else "Close", style = MaterialTheme.typography.labelLarge)
             }
 
             Text(
