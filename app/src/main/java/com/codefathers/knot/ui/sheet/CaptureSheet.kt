@@ -136,8 +136,14 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
     val notifyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     LaunchedEffect(Unit) {
-        val openKnots = withContext(Dispatchers.IO) { KnotApp.instance.repository.recentOpen() }
-        val open = openKnots.map { k -> OpenKnot(k.id, k.title, k.sourceText, k.dueAt?.let { localOf(it).toLocalDate() }, k.place) }
+        val all = withContext(Dispatchers.IO) { KnotApp.instance.repository.recentOpen() }
+        val open = Same.relevant(
+            all.map { k ->
+                OpenKnot(k.id, k.title, k.sourceText, k.dueAt?.let { localOf(it).toLocalDate() }, k.place, k.chatTitle, k.sourcePackage, k.refList.map { it.second })
+            },
+            transcript.isChat, transcript.chatTitle, capture.sourcePackage, capture.text,
+        )
+        val openKnots = all.filter { k -> open.any { it.id == k.id } }
         openTitles = openKnots.associate { it.id to it.title }
         if (status == ReadStatus.Rules || status == ReadStatus.NoModel) drafts = Reading.fallback(transcript, open)
         Log.i(TAG, "transcript lines=${transcript.lines.size} chat=${transcript.isChat} mine=${transcript.lines.count { it.speaker == ChatLine.ME }} " +
@@ -410,7 +416,7 @@ private fun FoundCard(d: Draft, updatesTitle: String?, onTie: () -> Unit, onOpen
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
-            val actions = remember(d) { Actions.forInput(ActionInput.of(d)).filter { it.id != "share" } }
+            val actions = remember(d) { Actions.forInput(ActionInput.of(d), context).filter { it.id != "share" } }
             if (actions.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (a in actions) AssistChip(onClick = { a.run(context) }, label = { Text(a.label) })

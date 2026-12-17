@@ -310,7 +310,7 @@ private fun KnotDetail(k: Knot, repo: KnotRepository?, onDismiss: () -> Unit) {
                     Text("“${k.sourceText.trim()}”", style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis)
                 }
             }
-            val actions = remember(k) { Actions.forInput(ActionInput.of(k)) }
+            val actions = remember(k) { Actions.forInput(ActionInput.of(k), context) }
             if (actions.isNotEmpty() && k.status == Status.Open) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (a in actions) AssistChip(onClick = { a.run(context) }, label = { Text(a.label) })

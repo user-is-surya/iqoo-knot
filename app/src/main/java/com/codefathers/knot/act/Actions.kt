@@ -1,5 +1,7 @@
 package com.codefathers.knot.act
 
+import com.codefathers.knot.understand.tier0.fmtDay
+import com.codefathers.knot.understand.tier0.fmtTime
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -45,8 +47,13 @@ data class ActionInput(
     }
 }
 
-/** One thing Knot can do for you. It only ever opens an app with the details filled in. */
-data class KnotAction(val id: String, val label: String, val run: (Context) -> Unit)
+/**
+ * One thing Knot can do for you. It only ever opens an app with the details filled in; the
+ * intent is built up front so we can check an app exists before showing the button.
+ */
+data class KnotAction(val id: String, val label: String, val intent: Intent, val chooser: String? = null) {
+    fun run(ctx: Context) = Actions.launch(ctx, if (chooser != null) Intent.createChooser(intent, chooser) else intent, id)
+}
 
 /**
  * Level A actions: plain Android intents. Nothing is sent, paid or submitted without the
@@ -55,94 +62,95 @@ data class KnotAction(val id: String, val label: String, val run: (Context) -> U
 object Actions {
     private const val TAG = "Knot.Act"
 
-    fun forInput(a: ActionInput): List<KnotAction> = buildList {
+    /** The actions that make sense for this knot and that some app on this phone can do. */
+    fun forInput(a: ActionInput, ctx: Context): List<KnotAction> = all(a).filter { canRun(ctx, it.intent) }
+
+    fun all(a: ActionInput): List<KnotAction> = buildList {
         val zone = ZoneId.systemDefault()
 
-        // back to where it came from: polls, replies, anything that needs the original app
-        if (a.sourcePackage != null && a.sourcePackage != "com.android.shell") {
-            val label = when (a.type) {
-                CardType.Poll -> "Vote in ${a.sourceLabel ?: "the chat"}"
-                else -> "Open ${a.sourceLabel ?: "the app"}"
-            }
-            add(KnotAction("open_source", label) { ctx ->
-                val i = ctx.packageManager.getLaunchIntentForPackage(a.sourcePackage)
-                if (i != null) launch(ctx, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), "open_source") else toast(ctx, "That app isn't installed")
-            })
+        if (a.due != null && a.type !in NO_CALENDAR) {
+            val start = a.due.atZone(zone).toInstant().toEpochMilli()
+            add(
+                KnotAction(
+                    "calendar", "Add to calendar",
+                    Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+                        .putExtra(CalendarContract.Events.TITLE, a.title)
+                        .putExtra(CalendarContract.Events.DESCRIPTION, a.text.take(500))
+                        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, if (a.hasTime) start else a.due.toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli())
+                        .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, !a.hasTime)
+                        .apply {
+                            if (a.hasTime) putExtra(CalendarContract.EXTRA_EVENT_END_TIME, start + 3_600_000L)
+                            a.place?.let { putExtra(CalendarContract.Events.EVENT_LOCATION, it) }
+                        },
+                ),
+            )
         }
 
         a.ref(Entity.Kind.UpiId)?.takeIf { a.direction == Direction.YouOwe }?.let { vpa ->
-            add(KnotAction("upi", "Pay with UPI") { ctx ->
-                val uri = Uri.Builder().scheme("upi").authority("pay")
-                    .appendQueryParameter("pa", vpa)
-                    .apply { a.amountPaise?.let { appendQueryParameter("am", "%d.%02d".format(it / 100, it % 100)) } }
-                    .appendQueryParameter("cu", "INR")
-                    .appendQueryParameter("tn", a.title.take(40))
-                    .build()
-                launch(ctx, Intent.createChooser(Intent(Intent.ACTION_VIEW, uri), "Pay with"), "upi")
-            })
+            val uri = Uri.Builder().scheme("upi").authority("pay")
+                .appendQueryParameter("pa", vpa)
+                .apply { a.amountPaise?.let { appendQueryParameter("am", "%d.%02d".format(it / 100, it % 100)) } }
+                .appendQueryParameter("cu", "INR")
+                .appendQueryParameter("tn", a.title.take(40))
+                .build()
+            add(KnotAction("upi", "Pay ${a.amountPaise?.let { "₹" + "%,d".format(it / 100) } ?: ""} by UPI".replace("  ", " "), Intent(Intent.ACTION_VIEW, uri), "Pay with"))
         }
 
-        if (a.due != null && a.type in CALENDAR_TYPES) {
-            add(KnotAction("calendar", "Add to calendar") { ctx ->
-                val start = a.due.atZone(zone).toInstant().toEpochMilli()
-                val i = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
-                    .putExtra(CalendarContract.Events.TITLE, a.title)
-                    .putExtra(CalendarContract.Events.DESCRIPTION, a.text.take(500))
-                    .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, if (a.hasTime) start else a.due.toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli())
-                    .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, !a.hasTime)
-                    .apply {
-                        if (a.hasTime) putExtra(CalendarContract.EXTRA_EVENT_END_TIME, start + 3_600_000L)
-                        a.place?.let { putExtra(CalendarContract.Events.EVENT_LOCATION, it) }
-                    }
-                launch(ctx, i, "calendar")
-            })
-        }
-
-        a.place?.let { place ->
-            add(KnotAction("maps", "Open in Maps") { ctx ->
-                launch(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(place))), "maps")
-            })
+        a.place?.takeIf(::onTheMap)?.let { place ->
+            add(KnotAction("maps", "Directions", Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(place)))))
         }
 
         a.ref(Entity.Kind.Phone)?.let { phone ->
-            add(KnotAction("call", "Call") { ctx -> launch(ctx, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone.filter { it.isDigit() || it == '+' })), "call") })
+            add(KnotAction("call", "Call", Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone.filter { it.isDigit() || it == '+' }))))
         }
 
         a.ref(Entity.Kind.Url)?.let { url ->
-            add(KnotAction("link", "Open link") { ctx ->
-                val u = if (url.startsWith("http", true)) url else "https://$url"
-                launch(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(u)), "link")
-            })
+            val u = if (url.startsWith("http", true)) url else "https://$url"
+            add(KnotAction("link", "Open link", Intent(Intent.ACTION_VIEW, Uri.parse(u))))
         }
 
         a.ref(Entity.Kind.Email)?.let { email ->
-            add(KnotAction("email", "Email") { ctx ->
-                launch(ctx, Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email")).putExtra(Intent.EXTRA_SUBJECT, a.title), "email")
-            })
+            add(KnotAction("email", "Email", Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email")).putExtra(Intent.EXTRA_SUBJECT, a.title)))
         }
 
-        add(KnotAction("share", "Share") { ctx ->
-            val body = buildString {
-                append(a.title)
-                a.due?.let { append("\nDue: ${it.toLocalDate()}${if (a.hasTime) " ${it.toLocalTime()}" else ""}") }
-                a.place?.let { append("\nWhere: $it") }
-            }
-            launch(ctx, Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, body), "Share"), "share")
-        })
+        // back to the chat it came from (polls, replies)
+        if (a.sourcePackage != null && a.sourcePackage != "com.android.shell" && a.type in BACK_TO_SOURCE) {
+            add(KnotAction("open_source", if (a.type == CardType.Poll) "Open poll in ${a.sourceLabel ?: "the app"}" else "Open ${a.sourceLabel ?: "the app"}", Intent(Intent.ACTION_MAIN).setPackage(a.sourcePackage).addCategory(Intent.CATEGORY_LAUNCHER)))
+        }
+
+        val body = buildString {
+            append(a.title)
+            a.due?.let { append("\n${fmtDay(it.toLocalDate())}${if (a.hasTime) ", " + fmtTime(it.toLocalTime()) else ""}") }
+            a.place?.let { append("\n$it") }
+        }
+        add(KnotAction("share", "Share", Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, body), "Share"))
     }
 
-    private val CALENDAR_TYPES = setOf(CardType.Event, CardType.Task, CardType.Bill, CardType.Travel, CardType.Delivery, CardType.Callback, CardType.Poll, CardType.Iou, CardType.Refund)
+    private val NO_CALENDAR = setOf(CardType.Wifi, CardType.Reference, CardType.Contact, CardType.Place)
+    private val BACK_TO_SOURCE = setOf(CardType.Poll, CardType.Task, CardType.Callback, CardType.Iou)
 
-    private fun launch(ctx: Context, i: Intent, what: String) {
+    private val ROOM = Regex("\\b(hall|room|lab|block|class|cabin|floor|seminar|auditorium|desk|ground|canteen|library|staff ?room|bay)\\b", RegexOption.IGNORE_CASE)
+    private val ON_MAP = Regex("\\b(road|rd|street|st|nagar|salai|layout|colony|main|cross|mall|hospital|clinic|cinemas?|pvr|inox|theatre|station|airport|hotel|restaurant|cafe|college|university|temple|church|mosque|park|beach|bank|market|bazaar|stadium|apollo|sector|phase|avenue|lane|chennai|bengaluru|bangalore|mumbai|delhi|hyderabad|kolkata|pune|coimbatore|madurai|kochi|vanagaram)\\b|\\b\\d{6}\\b", RegexOption.IGNORE_CASE)
+
+    /** Room numbers and halls inside a campus aren't on a map; streets, malls and hospitals are. */
+    fun onTheMap(place: String): Boolean {
+        if (ON_MAP.containsMatchIn(place)) return true
+        if (ROOM.containsMatchIn(place)) return false
+        // a proper name of two or more words ("Phoenix Marketcity", "Sathyam Cinemas") is worth a try
+        return place.trim().split(Regex("\\s+")).count { it.firstOrNull()?.isUpperCase() == true } >= 2
+    }
+
+    private fun canRun(ctx: Context, i: Intent): Boolean =
+        i.action == Intent.ACTION_SEND || ctx.packageManager.queryIntentActivities(i, 0).isNotEmpty()
+
+    fun launch(ctx: Context, i: Intent, what: String) {
         try {
             if (ctx !is android.app.Activity) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             ctx.startActivity(i)
             Log.i(TAG, "action=$what")
         } catch (_: ActivityNotFoundException) {
             Log.w(TAG, "action=$what no app")
-            toast(ctx, "No app on this phone can do that")
+            Toast.makeText(ctx, "No app on this phone can do that", Toast.LENGTH_SHORT).show()
         }
     }
-
-    private fun toast(ctx: Context, s: String) = Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()
 }

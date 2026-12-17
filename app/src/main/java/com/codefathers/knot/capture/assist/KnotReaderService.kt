@@ -52,6 +52,7 @@ class KnotReaderService : AccessibilityService() {
         var nodes = 0
         walk(root, lines, pieces) { nodes++ }
         val screen = Rect().also { window.getBoundsInScreen(it) }
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) dumpShape(root)
         return ScreenRead(
             text = lines.joinToString("\n").take(MAX_CHARS),
             sourcePackage = root.packageName?.toString(),
@@ -79,7 +80,41 @@ class KnotReaderService : AccessibilityService() {
         for (i in 0 until node.childCount) walk(node.getChild(i), out, pieces, onNode)
     }
 
+    /**
+     * Debug builds only: the shape of the screen (view ids, classes, positions, flags) so we can
+     * fit Knot to an app's layout. Message text is NOT written, only its length, apart from a
+     * short list of the app's own labels (POLL, View votes, Today...).
+     */
+    private fun dumpShape(root: AccessibilityNodeInfo) = runCatching {
+        val sb = StringBuilder()
+        fun mask(cs: CharSequence?): String? {
+            val t = cs?.toString()?.trim()?.replace('\n', ' ') ?: return null
+            if (t.isEmpty()) return null
+            return if (UI_WORDS.matches(t)) "\"$t\"" else "<${t.length}>"
+        }
+        fun go(n: AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || depth > 40) return
+            val r = Rect().also { n.getBoundsInScreen(it) }
+            sb.append("  ".repeat(depth))
+                .append(n.className?.toString()?.substringAfterLast('.') ?: "?")
+                .append(n.viewIdResourceName?.substringAfter(":id/")?.let { " #$it" } ?: "")
+                .append(" [${r.left},${r.top},${r.right},${r.bottom}]")
+                .append(if (n.isClickable) " click" else "")
+                .append(if (n.isCheckable) " check" + (if (n.isChecked) "ed" else "") else "")
+                .append(if (n.isEditable) " edit" else "")
+                .append(mask(n.text)?.let { " t=$it" } ?: "")
+                .append(mask(n.contentDescription)?.let { " d=$it" } ?: "")
+                .append('\n')
+            for (i in 0 until n.childCount) go(n.getChild(i), depth + 1)
+        }
+        go(root, 0)
+        val dir = java.io.File(filesDir, "debug").apply { mkdirs() }
+        java.io.File(dir, "shape-${root.packageName}-${System.currentTimeMillis()}.txt").writeText(sb.toString())
+        Log.i(TAG, "shape dumped nodes=${sb.count { it == '\n' }}")
+    }
+
     companion object {
+        private val UI_WORDS = Regex("(?i)(poll|view votes|select one( or more)?|vote|votes?|today|yesterday|\\d{1,2}:\\d{2}\\s*(am|pm)?|\\d{1,2} (unread messages?)|online|typing…?|you|message|reply|forwarded|edited|deleted|photo|video|document|sticker|gif|audio|voice message|missed (voice|video) call|tap for more info|.*joined.*|.*added.*|.*left)")
         const val TAG = "Knot.Reader"
         private const val MAX_CHARS = 20_000
 

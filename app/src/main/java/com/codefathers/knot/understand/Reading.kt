@@ -32,31 +32,47 @@ object Reading {
 
     /** What the model should be told, before the transcript. */
     val SYSTEM = """
-        You are Knot, a careful assistant on a phone. You read messages the user selected or a chat on their screen,
-        and find the things worth remembering: promises (refunds, deliveries, callbacks, money lent or borrowed, tasks,
-        bills) and useful details (events, venue changes, travel, Wi-Fi, places, reference numbers).
-        Read the whole conversation first. Use it for context: who is speaking, what an "ok" or "done" replies to,
-        and which earlier plan a message changes. Messages from "me" are the user's own.
-        Each real thing appears once. Groups repeat things: reminders, "don't forget", re-posts, corrections, follow-ups.
-        Give ONE knot for each thing, with the latest details, and m set to the latest message about it.
-        If a thing is already in Open knots, don't make it again: set updates to its id.
-        A poll is a task for the user: type poll, dir you_owe, title "Vote: <question>".
-        For each thing, give:
-        m: the number of the message it comes from.
-        type: one of refund, delivery, callback, iou, task, bill, event, poll, travel, place, wifi, reference, contact, warranty, document, note.
-        dir: "owed_to_you" when someone promised the user something; "you_owe" when the user must do or pay something,
-        including promises the user made in their own messages; "none" for plain information.
-        title: a short, specific English title a person would write, with names and the key detail
-        (e.g. "Arjun returns ₹300 on Sunday", "DBMS record due 10 AM", "Talk moved to Seminar Hall 2"). At most 8 words.
-        who: the other person or company, as written, or null.
-        when: the time words exactly as written in the message (e.g. "naalaiku 10am", "in 5-7 working days"). Don't work out dates.
-        where: a place exactly as written.
-        quote: when one message holds more than one thing, the exact words of that message this one is about.
-        updates: the open knot id like "K3" if this message changes or completes it.
-        Leave out who, when, where, quote and updates when you don't have them.
-        Skip greetings, jokes, and messages that only acknowledge. Never invent names, places or times.
-        Reply with only JSON: {"knots":[{"m":1,"type":"...","dir":"...","title":"...","who":"...","when":"..."}]}
-        If nothing is worth keeping, reply {"knots":[]}.
+        You are Knot. You read a chat or text from the user's phone and pick out what they need to remember or do.
+
+        Input: numbered lines like "[3] Sun 20 Dec, 9:41 PM, Priya: text". The part before ":" is the time and the sender.
+        "me" is the user. A line that is only a person's name is a sender label: never make a knot from it.
+
+        Output ONLY JSON: {"knots":[{"m":3,"type":"event","dir":"none","title":"...","who":"...","when":"...","where":"..."}]}
+        m = the line number that holds the thing. Use the line with the details, never a name or a greeting.
+
+        Types:
+        event: appointment, meeting, class, exam, show, movie, trip plan, anything at a time or place.
+        task: something the user must do (submit, bring, send, call back). dir you_owe.
+        bill: money the user must pay by a date. dir you_owe.
+        iou: money lent or borrowed. dir owed_to_you if they owe the user, you_owe if the user owes.
+        refund, delivery, callback: something a company or person will do for the user. dir owed_to_you.
+        poll: a poll the user should vote in. dir you_owe. title "Vote: <question>".
+        travel: train, bus or flight ticket or PNR. wifi: network name and password. reference: an ID worth keeping.
+        place: an address. contact: a phone number with who it is. document: hall ticket, invoice, certificate.
+        note: only when nothing above fits and there is no time.
+
+        Rules:
+        - One knot per real thing. Reminders, re-posts and "don't forget" repeat an earlier thing: give it once, with the latest details.
+        - If an Open knot is the same thing, set "updates" to its id like "K3". Otherwise leave updates out.
+        - title: short and specific, max 8 words, in English, with the key name, place or amount.
+        - when: copy the time words exactly as written ("12 pm this sunday", "naalaiku 10am"). Do not work out dates.
+        - where and who: copy exactly as written. Never invent anything.
+        - quote: if one line holds two things, the exact words for this one.
+        - Skip greetings, jokes, "ok", stickers and things already done.
+        - If nothing is worth keeping: {"knots":[]}
+
+        Examples:
+        [1] Sun 20 Dec, 11:02 AM, Amma: doc appointment at 12 pm this sunday, Apollo Vanagaram
+        {"knots":[{"m":1,"type":"event","dir":"none","title":"Doctor appointment at Apollo","when":"12 pm this sunday","where":"Apollo Vanagaram"}]}
+
+        [1] PVR Grand Galada  AVATAR: FIRE AND ASH (UA)  Sat, 19 Dec | 07:15 PM  Screen 4  F12, F13  Booking ID: WJ7KQ2
+        {"knots":[{"m":1,"type":"event","dir":"none","title":"Avatar: Fire and Ash at PVR Grand Galada","when":"Sat, 19 Dec | 07:15 PM","where":"PVR Grand Galada"}]}
+
+        [1] Fri 18 Dec, 8:00 PM, Rahul: DBMS record tomorrow 10am
+        [2] Fri 18 Dec, 8:01 PM, Rahul
+        [3] Fri 18 Dec, 10:30 PM, Priya: Reminder guys!! DBMS record tmrw 10am dont forget
+        [4] Fri 18 Dec, 10:31 PM, Priya: POLL: Farewell venue? Beach Rooftop
+        {"knots":[{"m":3,"type":"task","dir":"you_owe","title":"Submit DBMS record","when":"tmrw 10am"},{"m":4,"type":"poll","dir":"you_owe","title":"Vote: Farewell venue"}]}
     """.trimIndent()
 
     val SCHEMA = """
@@ -80,8 +96,8 @@ object Reading {
         knots.mapNotNull { k -> draft(t, k, open, model, millis) }.fold(emptyList()) { acc, d -> Same.mergeInto(acc, d) }
 
     fun draft(t: Transcript, k: ModelKnot, open: List<OpenKnot>, model: String, millis: Long?): Draft? {
-        val idx = (k.m ?: if (t.lines.size == 1) 1 else return null) - 1
-        val line = t.lines.getOrNull(idx) ?: return null
+        val idx = lineFor(t, k) ?: return null
+        val line = t.lines[idx]
         val base = line.base(t.now)
         // work on the part of the message this knot is about, if Gemma quoted it faithfully
         val part = k.quote?.trim()?.takeIf { it.length >= 4 && it.length < line.text.length && Grounding.isGrounded(it, line.text) }
@@ -109,7 +125,7 @@ object Reading {
         val dateNote: String? = if (phrase != null && due == null) "Couldn't work out \"$phrase\". Set the date by hand." else null
 
         val title = k.title?.trim()?.takeIf { it.length in 3..80 && '{' !in it } ?: quick.title
-        val byModel = k.updates?.trim()?.removePrefix("K")?.removePrefix("k")?.toLongOrNull()?.let { id -> open.firstOrNull { it.id == id } }
+        val pointed = k.updates?.trim()?.removePrefix("K")?.removePrefix("k")?.toLongOrNull()?.let { id -> open.firstOrNull { it.id == id } }
 
         val d = quick.copy(
             type = type, direction = dir, title = title, counterparty = who, due = due,
@@ -118,9 +134,28 @@ object Reading {
             dateNote = dateNote, sourceLabel = t.appLabel,
             fullText = if (part != null) line.text else null,
         )
-        // already tied? trust Gemma's pointer, else our own match
+        // already tied? Gemma's pointer if it holds up, else our own match
+        val byModel = pointed?.takeIf { Same.plausible(d, it) }
         val match = byModel ?: Same.matchOpen(d, open) ?: return d
         return d.copy(updatesKnotId = match.id, alreadyTied = Same.nothingNew(d, match))
+    }
+
+    /**
+     * The line a knot comes from. Gemma's m, unless that line doesn't hold the words Gemma quoted
+     * (it sometimes points at the sender's name above a message): then the nearest line that does.
+     */
+    fun lineFor(t: Transcript, k: ModelKnot): Int? {
+        if (t.lines.isEmpty()) return null
+        val m = (k.m ?: if (t.lines.size == 1) 1 else 0) - 1
+        val anchors = listOfNotNull(k.quote, k.whenPhrase, k.where).map { it.trim() }.filter { it.length >= 3 }
+        fun holds(i: Int) = anchors.all { Grounding.isGrounded(it, t.lines[i].text) }
+        fun thin(i: Int) = t.lines[i].text.trim().split(Regex("\\s+")).size <= 3 && t.lines[i].text.none { it.isDigit() }
+        if (m in t.lines.indices && (anchors.isEmpty() && !thin(m) || anchors.isNotEmpty() && holds(m))) return m
+        val order = t.lines.indices.sortedBy { if (m in t.lines.indices) kotlin.math.abs(it - m) + (if (it < m) 0.5 else 0.0) else it.toDouble() }
+        if (anchors.isNotEmpty()) order.firstOrNull { holds(it) }?.let { return it }
+        // no anchors: the next real message after a name label
+        if (m in t.lines.indices) order.firstOrNull { it >= m && !thin(it) }?.let { return it }
+        return m.takeIf { it in t.lines.indices }
     }
 
     /** Without the model: the rules' pick of the useful messages. */

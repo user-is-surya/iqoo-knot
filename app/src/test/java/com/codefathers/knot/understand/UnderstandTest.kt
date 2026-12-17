@@ -116,8 +116,8 @@ class UnderstandTest {
     }
 
     @Test fun updatesOnlyKnownKnots() {
-        assertEquals(7L, Reading.draft(chat, mk(3, "event", updates = "K7"), listOf(OpenKnot(7, "Rahul talk", "talk at 4 pm", null, null)), "test", 1)!!.updatesKnotId)
-        assertNull(Reading.draft(chat, mk(3, "event", updates = "K9"), listOf(OpenKnot(7, "Rahul talk", "talk at 4 pm", null, null)), "test", 1)!!.updatesKnotId)
+        assertEquals(7L, Reading.draft(chat, mk(3, "event", updates = "K7"), listOf(OpenKnot(7, "Rahul talk at 4 pm in Main Auditorium", "Rahul: the talk is at 4 pm in Main Auditorium", null, null)), "test", 1)!!.updatesKnotId)
+        assertNull(Reading.draft(chat, mk(3, "event", updates = "K9"), listOf(OpenKnot(7, "Rahul talk at 4 pm in Main Auditorium", "Rahul: the talk is at 4 pm in Main Auditorium", null, null)), "test", 1)!!.updatesKnotId)
     }
 
     @Test fun badMessageNumberIsIgnored() {

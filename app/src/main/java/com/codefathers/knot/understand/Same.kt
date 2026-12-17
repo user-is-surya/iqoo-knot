@@ -4,7 +4,17 @@ import com.codefathers.knot.knots.CardType
 import java.time.LocalDate
 
 /** An open knot, as much as we need to tell if a new message is about it. */
-data class OpenKnot(val id: Long, val title: String, val text: String, val due: LocalDate?, val place: String?)
+data class OpenKnot(
+    val id: Long,
+    val title: String,
+    val text: String,
+    val due: LocalDate?,
+    val place: String?,
+    val chat: String? = null,
+    val source: String? = null,
+    /** Reference values (order ID, PNR, booking ID...), the strongest sign two things are one. */
+    val refs: List<String> = emptyList(),
+)
 
 /**
  * Tells when two things are the same real-world thing: a reminder repeated in a group, a
@@ -58,6 +68,29 @@ object Same {
             if (d.due != null && k.due == d.due.date) s += 0.2
             k to s
         }.filter { it.second >= 0.45 }.maxByOrNull { it.second }?.first
+    }
+
+    /**
+     * The open knots a capture may be about. A chat only sees knots from the same chat (or app);
+     * a picture, a PDF or a selection only sees knots that share a reference number with it.
+     * This is what stops a movie ticket from "updating" a WhatsApp knot.
+     */
+    fun relevant(open: List<OpenKnot>, isChat: Boolean, chat: String?, source: String?, text: String): List<OpenKnot> {
+        val flat = text.replace(Regex("\\s"), "")
+        fun sharesRef(k: OpenKnot) = k.refs.any { it.length >= 5 && flat.contains(it.replace(Regex("\\s"), ""), ignoreCase = true) }
+        return open.filter { k ->
+            sharesRef(k) || (isChat && when {
+                chat != null && k.chat != null -> chat.equals(k.chat, ignoreCase = true)
+                else -> source != null && source == k.source
+            })
+        }
+    }
+
+    /** Is this open knot plausibly what the draft is about? Guards Gemma's "updates" pointer. */
+    fun plausible(d: Draft, k: OpenKnot): Boolean {
+        val dw = words(d.title + " " + d.text)
+        val s = maxOf(jaccard(dw, words(k.title + " " + k.text)), jaccard(words(d.title), words(k.title)))
+        return s >= 0.25 || k.refs.any { r -> d.refs.any { it.value.equals(r, ignoreCase = true) } }
     }
 
     /** Nothing new compared with the knot already tied: same day and same place. */
