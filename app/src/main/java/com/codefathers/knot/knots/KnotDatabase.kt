@@ -1,0 +1,72 @@
+package com.codefathers.knot.knots
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import java.io.File
+import java.security.KeyStore
+import java.security.SecureRandom
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+@Database(entities = [Knot::class, KnotFts::class], version = 1, exportSchema = false)
+abstract class KnotDatabase : RoomDatabase() {
+    abstract fun knots(): KnotDao
+
+    companion object {
+        fun open(context: Context): KnotDatabase {
+            System.loadLibrary("sqlcipher")
+            val passphrase = DbKey.passphrase(context)
+            return Room.databaseBuilder(context, KnotDatabase::class.java, "knots.db")
+                .openHelperFactory(SupportOpenHelperFactory(passphrase))
+                .build()
+        }
+    }
+}
+
+/**
+ * The database passphrase is 32 random bytes, stored only in encrypted form. The key that
+ * encrypts it lives in the Android Keystore and never leaves it.
+ */
+private object DbKey {
+    private const val ALIAS = "knot_db_key"
+    private const val FILE = "db.key"
+
+    fun passphrase(context: Context): ByteArray {
+        val file = File(context.noBackupFilesDir, FILE)
+        if (file.exists()) {
+            val blob = Base64.decode(file.readText(), Base64.NO_WRAP)
+            val iv = blob.copyOfRange(0, 12)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, keystoreKey(), GCMParameterSpec(128, iv))
+            return cipher.doFinal(blob, 12, blob.size - 12)
+        }
+        val pass = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, keystoreKey())
+        val blob = cipher.iv + cipher.doFinal(pass)
+        file.writeText(Base64.encodeToString(blob, Base64.NO_WRAP))
+        return pass
+    }
+
+    private fun keystoreKey(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        gen.init(
+            KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build(),
+        )
+        return gen.generateKey()
+    }
+}
