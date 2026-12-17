@@ -36,6 +36,7 @@ object RulesRouter {
         }
 
         POLL.find(t)?.let { return Route(CardType.Poll, Direction.YouOwe, true, "a poll") }
+        RENEWAL.find(t)?.let { return Route(CardType.Renewal, Direction.YouOwe, true, "a trial, renewal or return window") }
         REFUND.find(t)?.let { return Route(CardType.Refund, Direction.OwedToYou, true, "\"${it.value.trim()}\"") }
 
         if (has(Entity.Kind.Pnr) || TRAVEL.containsMatchIn(t)) return Route(CardType.Travel, Direction.None, true, "travel details")
@@ -85,6 +86,12 @@ object RulesRouter {
     private val PAY_BACK = rx(
         "(?:i'?ll|i will|will) (?:pay|return|give) (?:you |it |the money |ur money |your money )?back", "pay (?:you|u) back",
         "return (?:your|ur|the) money", "(?:thirupi|thiruppi) (?:tharen|kudukaren|kudukkuren|tharuven)", "(?:wapas|vapas) (?:de dunga|kar dunga|dunga|de dungi|dungi)",
+    )
+    private val RENEWAL = rx(
+        "free trial (?:ends?|expires?|will end|is ending|ending)", "trial (?:period )?(?:ends?|expires?)", "auto[- ]?renew(?:s|al|ed)?",
+        "renews? on", "will be (?:auto[- ]?)?(?:charged|debited|renewed)", "subscription (?:will )?renew", "next billing date",
+        "autopay (?:mandate|of)", "return window (?:closes?|ends?)", "returnable (?:till|until|by)", "eligible for (?:return|replacement) (?:till|until)",
+        "last date (?:to|for) (?:return|replacement)",
     )
     private val POLL = rx("select one or more", "select one", "view votes", "poll:", "vote here", "cast your vote")
     private val REFUND = rx("refund(?:ed|s)?", "reversal", "reversed", "will be credited", "credited back", "cashback", "money back")

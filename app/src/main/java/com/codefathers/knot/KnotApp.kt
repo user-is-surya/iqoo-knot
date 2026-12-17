@@ -3,7 +3,13 @@ package com.codefathers.knot
 import android.app.Application
 import com.codefathers.knot.knots.KnotDatabase
 import com.codefathers.knot.knots.KnotRepository
+import com.codefathers.knot.settings.FeatureHooks
+import com.codefathers.knot.settings.Features
 import com.codefathers.knot.understand.llm.Gemma
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class KnotApp : Application() {
 
@@ -22,7 +28,11 @@ class KnotApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        Features.start(this)
+        appScope.launch { FeatureHooks.restore(this@KnotApp) }
     }
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     companion object {
         lateinit var instance: KnotApp

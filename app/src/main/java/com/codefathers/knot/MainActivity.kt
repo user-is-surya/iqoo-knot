@@ -8,17 +8,26 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
 import com.codefathers.knot.promise.Reminders
 import com.codefathers.knot.ui.ledger.LedgerScreen
+import com.codefathers.knot.ui.settings.SettingsScreen
 import com.codefathers.knot.ui.theme.KnotTheme
 
 class MainActivity : ComponentActivity() {
     /** A knot to open, when we came here from its reminder. */
     private val openId = mutableStateOf<Long?>(null)
+    private val screen = mutableStateOf("ledger")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         take(intent)
-        setContent { KnotTheme { LedgerScreen(openId.value, onOpened = { openId.value = null }) } }
+        setContent {
+            KnotTheme {
+                when (screen.value) {
+                    "settings" -> SettingsScreen(onBack = { screen.value = "ledger" })
+                    else -> LedgerScreen(openId.value, onOpened = { openId.value = null }, onSettings = { screen.value = "settings" })
+                }
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -28,6 +37,6 @@ class MainActivity : ComponentActivity() {
 
     private fun take(intent: Intent?) {
         val id = intent?.getLongExtra(Reminders.EXTRA_ID, -1L) ?: -1L
-        if (id > 0) openId.value = id
+        if (id > 0) { openId.value = id; screen.value = "ledger" }
     }
 }

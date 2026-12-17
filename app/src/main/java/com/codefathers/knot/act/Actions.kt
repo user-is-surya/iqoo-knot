@@ -28,6 +28,7 @@ data class ActionInput(
     val place: String?,
     val refs: List<Pair<String, String>>,
     val amountPaise: Long?,
+    val counterparty: String?,
     val sourcePackage: String?,
     val sourceLabel: String?,
     val text: String,
@@ -37,12 +38,12 @@ data class ActionInput(
     companion object {
         fun of(d: Draft) = ActionInput(
             d.type, d.direction, d.title, d.due?.dueAt, d.due?.time != null, d.place,
-            d.refs.map { it.kind.name to it.value }, d.amountPaise, d.sourcePackage, d.sourceLabel, d.fullText ?: d.text,
+            d.refs.map { it.kind.name to it.value }, d.amountPaise, d.counterparty, d.sourcePackage, d.sourceLabel, d.fullText ?: d.text,
         )
 
         fun of(k: Knot) = ActionInput(
             k.type, k.direction, k.title, k.dueAt?.let(::localOf), k.dueHasTime, k.place,
-            k.refList, k.amountPaise, k.sourcePackage, k.sourceLabel, k.sourceText,
+            k.refList, k.amountPaise, k.counterparty, k.sourcePackage, k.sourceLabel, k.sourceText,
         )
     }
 }
@@ -96,6 +97,10 @@ object Actions {
             add(KnotAction("upi", "Pay ${a.amountPaise?.let { "₹" + "%,d".format(it / 100) } ?: ""} by UPI".replace("  ", " "), Intent(Intent.ACTION_VIEW, uri), "Pay with"))
         }
 
+        if (a.type == CardType.Renewal) {
+            add(KnotAction("subscriptions", "Manage subscriptions", Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/account/subscriptions"))))
+        }
+
         a.place?.takeIf(::onTheMap)?.let { place ->
             add(KnotAction("maps", "Directions", Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(place)))))
         }
@@ -111,6 +116,13 @@ object Actions {
 
         a.ref(Entity.Kind.Email)?.let { email ->
             add(KnotAction("email", "Email", Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email")).putExtra(Intent.EXTRA_SUBJECT, a.title)))
+        }
+
+        // money a friend owes: a friendly nudge, ready to send in any chat app
+        if (a.type == CardType.Iou && a.direction == Direction.OwedToYou && a.counterparty != null && a.amountPaise != null) {
+            val what = Regex("(?i) for (.+)$").find(a.title)?.groupValues?.get(1)
+            add(KnotAction("nudge", "Nudge ${a.counterparty.substringBefore(' ')}", Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, com.codefathers.knot.understand.Split.nudge(a.counterparty, a.amountPaise, what, null)), "Send to ${a.counterparty.substringBefore(' ')}"))
         }
 
         // back to the chat it came from (polls, replies)

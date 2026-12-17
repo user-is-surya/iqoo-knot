@@ -110,6 +110,9 @@
             </intent-filter>
         </receiver>
 
+        <receiver android:name=".promise.NightBriefReceiver" android:exported="false" />
+        <receiver android:name=".promise.DayPassReceiver" android:exported="false" />
+
         <!-- Share to Knot -->
         <activity
             android:name=".capture.ShareActivity"

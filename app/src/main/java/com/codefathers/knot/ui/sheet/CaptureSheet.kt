@@ -1,5 +1,10 @@
 package com.codefathers.knot.ui.sheet
 
+import com.codefathers.knot.understand.CatchUpLine
+import com.codefathers.knot.understand.CatchUp
+import com.codefathers.knot.understand.Split
+import com.codefathers.knot.settings.Features
+import com.codefathers.knot.settings.Feature
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -127,8 +132,10 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
     val now = remember { LocalDateTime.ofInstant(Instant.ofEpochMilli(capture.receivedAt), ZoneId.systemDefault()) }
 
     val transcript = remember { buildTranscript(capture, now) }
-    var drafts by remember { mutableStateOf(Reading.fallback(transcript)) }
+    fun split(list: List<Draft>) = if (Features.isOn(Feature.SplitIt)) list.flatMap { Split.expand(it) ?: listOf(it) } else list
+    var drafts by remember { mutableStateOf(split(Reading.fallback(transcript))) }
     var status by remember { mutableStateOf<ReadStatus>(if (Gemma.available(context)) ReadStatus.Rules else ReadStatus.NoModel) }
+    var catchUp by remember { mutableStateOf<List<CatchUpLine>>(emptyList()) }
     var openTitles by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
     var editing by remember { mutableStateOf<Draft?>(null) }
     val tied = remember { mutableStateListOf<Draft>() }
@@ -145,9 +152,10 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
         )
         val openKnots = all.filter { k -> open.any { it.id == k.id } }
         openTitles = openKnots.associate { it.id to it.title }
-        if (status == ReadStatus.Rules || status == ReadStatus.NoModel) drafts = Reading.fallback(transcript, open)
+        if (status == ReadStatus.Rules || status == ReadStatus.NoModel) drafts = split(Reading.fallback(transcript, open))
         Log.i(TAG, "transcript lines=${transcript.lines.size} chat=${transcript.isChat} mine=${transcript.lines.count { it.speaker == ChatLine.ME }} " +
             "named=${transcript.lines.count { it.speaker != null && it.speaker != ChatLine.ME }} rules=${drafts.size} open=${open.size}")
+        if (transcript.catchUp) catchUp = CatchUp.mentions(transcript, Features.myName)
         if (status == ReadStatus.NoModel || transcript.lines.isEmpty()) return@LaunchedEffect
 
         val openForModel = openKnots.map { k ->
@@ -161,13 +169,14 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
                 is ReadEvent.Found -> {
                     status = ReadStatus.Reading
                     val d = Reading.draft(transcript, e.knot, open, Gemma.currentLabel(), null) ?: return@collect
-                    drafts = Same.mergeInto(if (first) emptyList() else drafts, d)
+                    drafts = split(listOf(d)).fold(if (first) emptyList() else drafts) { acc, x -> Same.mergeInto(acc, x) }
                     first = false
                 }
                 is ReadEvent.Done -> {
                     status = ReadStatus.Done(e.model, ((e.loadMs ?: 0) + e.totalMs) / 1000.0, e.count)
                     // Gemma looked and found nothing: say so instead of showing the rules' guesses
                     if (e.count == 0 && transcript.isChat) drafts = emptyList()
+                    if (transcript.catchUp) catchUp = (CatchUp.checked(transcript, e.digest) + catchUp).distinctBy { it.line to it.say }
                     Log.i(TAG, "shown=${drafts.size} merged=${drafts.sumOf { it.mentions - 1 }} already=${drafts.count { it.alreadyTied }} updates=${drafts.count { it.updatesKnotId != null }}")
                 }
                 is ReadEvent.Failed -> status = if (e.reason == "no model") ReadStatus.NoModel else ReadStatus.Failed(e.reason)
@@ -184,7 +193,8 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
         scope.launch {
             withContext(Dispatchers.IO) {
                 val repo = KnotApp.instance.repository
-                val knot = d.toKnot()
+                val pic = capture.attachments.firstOrNull()
+                val knot = d.toKnot().copy(attachment = keepPicture(context, pic), origin = pic?.toString())
                 if (d.updatesKnotId != null) repo.applyUpdate(d.updatesKnotId, knot) else repo.tie(knot)
             }
             editing = null
@@ -228,6 +238,7 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
                     },
                     from = from,
                     transcript = transcript,
+                    catchUp = catchUp,
                     openTitles = openTitles,
                     onTie = { tie(it) },
                     onTieAll = { drafts.filter { it !in tied && !it.alreadyTied }.forEach { tie(it) } },
@@ -241,14 +252,29 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
 
 private fun buildTranscript(capture: Capture, now: LocalDateTime): Transcript {
     val screen = capture.screen
-    return when {
+    val t = when {
         screen != null && screen.pieces.isNotEmpty() ->
             ChatLayout.transcript(screen.pieces, screen.width, screen.height, now, capture.sourceLabel)
         capture.mode == CaptureMode.Screen ->
             Transcript(capture.text.lines().map { it.trim() }.filter { it.length > 3 }.map { ChatLine(it) }, now, capture.sourceLabel, isChat = true)
         else -> Transcript.ofText(capture.text, now, capture.sourceLabel)
     }
+    return if (Features.isOn(Feature.GroupCatchUp) && CatchUp.wanted(t)) t.copy(catchUp = true, myName = Features.myName) else t
 }
+
+/** A private, downsized copy of a shared picture, so the knot can show it after the share is gone. */
+private fun keepPicture(context: android.content.Context, uri: android.net.Uri?): String? = runCatching {
+    uri ?: return null
+    val bmp = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(context.contentResolver, uri)) { d, info, _ ->
+        d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+        val big = maxOf(info.size.width, info.size.height)
+        if (big > 1600) d.setTargetSize(info.size.width * 1600 / big, info.size.height * 1600 / big)
+    }
+    val dir = java.io.File(context.filesDir, "pictures").apply { mkdirs() }
+    val f = java.io.File(dir, "k-${System.currentTimeMillis()}.jpg")
+    f.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+    f.absolutePath
+}.getOrNull()
 
 @Composable
 private fun SheetHeader(title: String, sub: String?) {
@@ -285,6 +311,7 @@ private fun FoundList(
     heading: String,
     from: String?,
     transcript: Transcript,
+    catchUp: List<CatchUpLine>,
     openTitles: Map<Long, String>,
     onTie: (Draft) -> Unit,
     onTieAll: () -> Unit,
@@ -293,6 +320,7 @@ private fun FoundList(
 ) {
     SheetHeader(heading, from)
     StatusLine(status, drafts.size, tiedCount)
+    if (catchUp.isNotEmpty()) CatchUpCard(catchUp, transcript)
 
     val reading = status is ReadStatus.Loading || status == ReadStatus.Reading || status == ReadStatus.Rules
     if (drafts.isEmpty() && !reading) {
@@ -324,6 +352,28 @@ private fun FoundList(
     }
     if (fresh.size > 1) PrimaryButton("Tie all ${fresh.size}", onTieAll)
     PrivacyLine(if (transcript.isChat) "Only this screen was read, because you asked. It stays on this phone." else "Read and kept on this phone. Nothing was sent anywhere.")
+}
+
+@Composable
+private fun CatchUpCard(lines: List<CatchUpLine>, t: Transcript) {
+    var open by remember { mutableStateOf<Int?>(null) }
+    Surface(color = KnotColors.Saffron.copy(alpha = 0.14f), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Catch-up", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            for (l in lines) {
+                Column(Modifier.fillMaxWidth().clickable { open = if (open == l.line) null else l.line }) {
+                    Text((if (l.mention) "@ " else "• ") + l.say, style = MaterialTheme.typography.bodyLarge)
+                    if (open == l.line) {
+                        val src = t.lines.getOrNull(l.line)
+                        if (src != null) Text(
+                            (src.speaker?.let { if (it == ChatLine.ME) "You: " else "$it: " } ?: "") + "“${src.text.trim()}”",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable

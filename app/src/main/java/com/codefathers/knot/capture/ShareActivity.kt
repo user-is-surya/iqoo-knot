@@ -60,6 +60,7 @@ class ShareActivity : ComponentActivity() {
                     sourceLabel = listOfNotNull(label, if (isPdf) "PDF" else "picture").joinToString(" · "),
                     receivedAt = now,
                     screen = if (p.looksLikeChat) ScreenRead(p.text, pkg, p.pieces.size, p.pieces, p.width, p.height) else null,
+                    attachments = if (isPdf) emptyList() else uris.take(1),
                 )
             }
         }

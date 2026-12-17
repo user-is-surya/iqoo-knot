@@ -24,6 +24,8 @@ data class Capture(
     val receivedAt: Long,
     /** Hold to Knot: what was on screen, with positions, so we can tell who said what. */
     val screen: ScreenRead? = null,
+    /** Shared pictures, kept with the knot (a ticket for the Day-of pass). */
+    val attachments: List<android.net.Uri> = emptyList(),
 )
 
 /**

@@ -95,4 +95,34 @@ class KnotRepository(private val dao: KnotDao) {
         )
         val FUTURE = Regex("(?i)\\b(will|shall|going to|within|expected|by tomorrow)\\b|\\bin \\d")
     }
+
+    /** How well someone has kept their promises to the user, from knots with a due date. */
+    suspend fun record(who: String, now: Long = System.currentTimeMillis()): PromiseRecord? =
+        PromiseRecord.of(who, dao.withCounterparty(who.trim()), now)
+}
+
+/** "Flipkart: on time 4 of 5". Counts only knots that have run their course (untied, or late). */
+data class PromiseRecord(val who: String, val onTime: Int, val late: Int, val stillLate: Int) {
+    val total get() = onTime + late + stillLate
+    val line: String get() = when {
+        total == 0 -> ""
+        late + stillLate == 0 -> "$who kept $onTime of $total on time"
+        else -> "$who: on time $onTime of $total" + if (stillLate > 0) ", $stillLate still late" else ""
+    }
+
+    companion object {
+        /** A day's grace for date-only promises: "by Sunday" kept on Sunday night is on time. */
+        fun of(who: String, knots: List<Knot>, now: Long): PromiseRecord? {
+            var onTime = 0; var late = 0; var stillLate = 0
+            for (k in knots) {
+                val due = k.dueAt ?: continue
+                val grace = if (k.dueHasTime) 15 * 60_000L else 0L
+                when {
+                    k.status == Status.Done && k.doneAt != null -> if (k.doneAt <= due + grace) onTime++ else late++
+                    k.status == Status.Open && due + grace < now -> stillLate++
+                }
+            }
+            return PromiseRecord(who, onTime, late, stillLate).takeIf { it.total > 0 }
+        }
+    }
 }

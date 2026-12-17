@@ -47,6 +47,7 @@ object Reading {
         iou: money lent or borrowed. dir owed_to_you if they owe the user, you_owe if the user owes.
         refund, delivery, callback: something a company or person will do for the user. dir owed_to_you.
         poll: a poll the user should vote in. dir you_owe. title "Vote: <question>".
+        renewal: a free trial ending, an auto-renew or autopay charge, or a return window closing. dir you_owe. title "Cancel <service> before it charges".
         travel: train, bus or flight ticket or PNR. wifi: network name and password. reference: an ID worth keeping.
         place: an address. contact: a phone number with who it is. document: hall ticket, invoice, certificate.
         note: only when nothing above fits and there is no time.
@@ -60,6 +61,8 @@ object Reading {
         - quote: if one line holds two things, the exact words for this one.
         - Skip greetings, jokes, "ok", stickers and things already done.
         - If nothing is worth keeping: {"knots":[]}
+        - Only if the input says "Catch-up: yes": after knots, add "digest": up to 3 short lines on what the group decided or changed,
+          each with the line number m, e.g. "digest":[{"m":7,"say":"Lab moved to Monday"}]. Plain facts from the chat only.
 
         Examples:
         [1] Sun 20 Dec, 11:02 AM, Amma: doc appointment at 12 pm this sunday, Apollo Vanagaram
@@ -81,14 +84,16 @@ object Reading {
            "required":["m","type","dir","title"],
            "properties":{
              "m":{"type":"integer"},
-             "type":{"type":"string","enum":["refund","delivery","callback","iou","task","bill","event","poll","travel","place","wifi","reference","contact","warranty","document","note"]},
+             "type":{"type":"string","enum":["refund","delivery","callback","iou","task","bill","event","poll","renewal","travel","place","wifi","reference","contact","warranty","document","note"]},
              "dir":{"type":"string","enum":["owed_to_you","you_owe","none"]},
              "title":{"type":"string"},
              "who":{"type":["string","null"]},
              "when":{"type":["string","null"]},
              "where":{"type":["string","null"]},
              "quote":{"type":["string","null"]},
-             "updates":{"type":["string","null"]}}}}}}
+             "updates":{"type":["string","null"]}}}},
+           "digest":{"type":"array","maxItems":3,"items":{"type":"object","additionalProperties":false,"required":["m","say"],
+             "properties":{"m":{"type":"integer"},"say":{"type":"string"}}}}}}
     """.trimIndent()
 
     /** Drafts from the model's answer, checked against the transcript. */

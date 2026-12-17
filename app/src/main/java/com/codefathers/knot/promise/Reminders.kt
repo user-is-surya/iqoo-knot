@@ -1,5 +1,7 @@
 package com.codefathers.knot.promise
 
+import com.codefathers.knot.settings.Features
+import com.codefathers.knot.settings.Feature
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
@@ -40,7 +42,7 @@ object Reminders {
     const val EXTRA_ID = "knot.id"
     private const val LEAD_MS = 30 * 60_000L
     /** Kinds worth a reminder even when nobody owes anything. */
-    private val TIMED = setOf(CardType.Event, CardType.Travel, CardType.Poll, CardType.Bill)
+    private val TIMED = setOf(CardType.Event, CardType.Travel, CardType.Poll, CardType.Bill, CardType.Renewal)
 
     /** When to remind for this knot, or null if there's nothing to remind about. */
     fun whenFor(k: Knot, now: Long = System.currentTimeMillis()): Long? {
@@ -48,6 +50,11 @@ object Reminders {
         if (k.direction == Direction.None && k.type !in TIMED) return null
         k.snoozedUntil?.let { if (it > now) return it }
         val due = k.dueAt ?: return null
+        if (k.type == CardType.Renewal && Features.isOn(Feature.TrialGuard)) {
+            // two days early, at 10 AM: time to cancel before the money goes
+            val early = localOf(due).toLocalDate().minusDays(2).atTime(LocalTime.of(10, 0)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            if (early > now) return early
+        }
         val at = if (k.dueHasTime) {
             (due - LEAD_MS).takeIf { it > now } ?: due
         } else {
@@ -58,6 +65,7 @@ object Reminders {
 
     fun schedule(context: Context, k: Knot) {
         val am = context.getSystemService(AlarmManager::class.java)
+        DayPass.schedule(context, k)
         val pi = pending(context, k.id)
         val at = whenFor(k)
         if (at == null) {
@@ -75,12 +83,14 @@ object Reminders {
     fun cancel(context: Context, id: Long) {
         context.getSystemService(AlarmManager::class.java).cancel(pending(context, id))
         NotificationManagerCompat.from(context).cancel(id.toInt())
+        DayPass.cancel(context, id)
     }
 
     /** After a reboot or an app update, alarms are gone: set them again. */
     suspend fun rescheduleAll(context: Context) {
         val list = KnotApp.instance.repository.openWithDue()
         list.forEach { schedule(context, it) }
+        com.codefathers.knot.settings.FeatureHooks.restore(context)
         Log.i(TAG, "rescheduled ${list.size}")
     }
 

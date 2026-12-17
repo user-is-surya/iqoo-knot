@@ -43,7 +43,11 @@ data class ModelSpec(val file: File, val gpu: Boolean) {
 sealed interface ReadEvent {
     data class Loading(val model: String) : ReadEvent
     data class Found(val knot: ModelKnot) : ReadEvent
-    data class Done(val model: String, val loadMs: Long?, val firstMs: Long?, val totalMs: Long, val count: Int) : ReadEvent
+    data class Done(
+        val model: String, val loadMs: Long?, val firstMs: Long?, val totalMs: Long, val count: Int,
+        /** Catch-up lines as (message number, what changed), when asked for. */
+        val digest: List<Pair<Int, String>> = emptyList(),
+    ) : ReadEvent
     data class Failed(val reason: String) : ReadEvent
 }
 
@@ -134,7 +138,10 @@ object Gemma {
                         override fun onDone() {
                             val total = SystemClock.elapsedRealtime() - t1
                             Log.i(TAG, "read model=${spec.label} load_ms=$loadMs first_ms=$firstMs total_ms=$total knots=$emitted outChars=${acc.length} promptChars=${prompt.length}")
-                            trySend(ReadEvent.Done(spec.label, loadMs, firstMs, total, emitted))
+                            val digest = JsonCut.completedItems(acc.toString(), "digest").mapNotNull { item ->
+                                runCatching { JSONObject(item).let { it.getInt("m") to it.getString("say").trim() } }.getOrNull()
+                            }
+                            trySend(ReadEvent.Done(spec.label, loadMs, firstMs, total, emitted, digest))
                             close()
                         }
 

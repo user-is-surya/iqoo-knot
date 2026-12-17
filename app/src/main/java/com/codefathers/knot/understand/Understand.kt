@@ -159,6 +159,7 @@ object Understand {
                 else -> "$counterparty pays you back"
             }
             CardType.Bill -> firstWords(text, "Bill")
+            CardType.Renewal -> firstWords(text, "Cancel or keep")
             CardType.Travel -> entities.firstOrNull { it.kind == Entity.Kind.Pnr }?.let { "Trip, PNR ${it.value}" } ?: "Trip"
             CardType.Wifi -> entities.firstOrNull { it.kind == Entity.Kind.WifiName }?.let { "Wi-Fi ${it.value}" } ?: "Wi-Fi password"
             CardType.Reference -> entities.firstOrNull { it.kind in setOf(Entity.Kind.UpiRef, Entity.Kind.OrderId) }

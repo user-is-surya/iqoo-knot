@@ -26,6 +26,8 @@ object Same {
     /** How alike two drafts are, 0..1. */
     fun score(a: Draft, b: Draft): Double {
         if (!compatible(a.type, b.type)) return 0.0
+        // "Arjun owes 300" and "Priya owes 300" are two knots, however alike the words
+        if (a.counterparty != null && b.counterparty != null && !a.counterparty.equals(b.counterparty, ignoreCase = true)) return 0.0
         val j = jaccard(words(a.title + " " + a.text), words(b.title + " " + b.text))
         val tj = jaccard(words(a.title), words(b.title))
         val sameDay = a.due != null && b.due != null && a.due.date == b.due.date

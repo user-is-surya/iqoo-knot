@@ -1,5 +1,7 @@
 package com.codefathers.knot.ui.ledger
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.TextButton
@@ -80,7 +82,7 @@ import kotlinx.coroutines.withContext
 private enum class Tab(val label: String) { Owed("Owed to you"), Owe("You owe"), Saved("Saved") }
 
 @Composable
-fun LedgerScreen(openId: Long? = null, onOpened: () -> Unit = {}) {
+fun LedgerScreen(openId: Long? = null, onOpened: () -> Unit = {}, onSettings: () -> Unit = {}) {
     val repo by produceState<KnotRepository?>(null) { value = withContext(Dispatchers.IO) { KnotApp.instance.repository } }
     val owed by remember(repo) { repo?.ledger(Direction.OwedToYou) ?: flowOf(emptyList()) }.collectAsState(emptyList())
     val owe by remember(repo) { repo?.ledger(Direction.YouOwe) ?: flowOf(emptyList()) }.collectAsState(emptyList())
@@ -104,7 +106,7 @@ fun LedgerScreen(openId: Long? = null, onOpened: () -> Unit = {}) {
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Header(owed, owe) }
+            item { Header(owed, owe, onSettings) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) {
                     for (t in Tab.entries) {
@@ -128,12 +130,14 @@ fun LedgerScreen(openId: Long? = null, onOpened: () -> Unit = {}) {
 }
 
 @Composable
-private fun Header(owed: List<Knot>, owe: List<Knot>) {
+private fun Header(owed: List<Knot>, owe: List<Knot>, onSettings: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Knots", style = MaterialTheme.typography.headlineLarge)
             Spacer(Modifier.width(10.dp))
             KnotGlyph(MaterialTheme.colorScheme.primary, Modifier.size(30.dp))
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onSettings) { Text("Settings") }
         }
         val owedMoney = owed.mapNotNull { it.amountPaise }.sum()
         val late = (owed + owe).count { k -> k.dueAt != null && dueLabel(k.dueAt, k.dueHasTime).tone == DueTone.Late }
@@ -286,8 +290,17 @@ private fun KnotDetail(k: Knot, repo: KnotRepository?, onDismiss: () -> Unit) {
                 return@Column
             }
             Text(if (untying) "Untied" else k.title, style = MaterialTheme.typography.headlineSmall)
+            val record by produceState<com.codefathers.knot.knots.PromiseRecord?>(null, k.counterparty) {
+                val who = k.counterparty
+                value = if (who != null && repo != null && com.codefathers.knot.settings.Features.isOn(com.codefathers.knot.settings.Feature.PromiseRecord)) {
+                    withContext(Dispatchers.IO) { repo.record(who) }?.takeIf { it.total >= 1 && k.direction == Direction.OwedToYou }
+                } else null
+            }
             val meta = listOfNotNull(k.counterparty, k.amountPaise?.let(::rupees), k.place)
             if (meta.isNotEmpty()) Text(meta.joinToString("  ·  "), style = MaterialTheme.typography.titleMedium)
+            record?.let { r ->
+                Text(r.line, style = MaterialTheme.typography.labelLarge, color = if (r.late + r.stillLate == 0) KnotColors.Untied else MaterialTheme.colorScheme.primary)
+            }
 
             if (k.dueAt != null) {
                 val d = dueLabel(k.dueAt, k.dueHasTime)
@@ -296,6 +309,18 @@ private fun KnotDetail(k: Knot, repo: KnotRepository?, onDismiss: () -> Unit) {
                         Text(d.text + (d.sub?.let { "  ·  $it" } ?: ""), style = MaterialTheme.typography.titleMedium)
                         k.dueExplanation?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
+                }
+            }
+            k.attachment?.let { path ->
+                val pic = remember(path) {
+                    runCatching { android.graphics.BitmapFactory.decodeFile(path, android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 })?.asImageBitmap() }.getOrNull()
+                }
+                if (pic != null) {
+                    androidx.compose.foundation.Image(
+                        pic, contentDescription = "The picture this knot came from",
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(RoundedCornerShape(16.dp)),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    )
                 }
             }
             if (k.refList.isNotEmpty()) {

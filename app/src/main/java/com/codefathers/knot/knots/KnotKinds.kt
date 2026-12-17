@@ -10,6 +10,8 @@ enum class CardType(val label: String, val promise: Boolean) {
     Bill("Bill", true),
     Event("Event", false),
     Poll("Poll", true),
+    /** A free trial turning paid, an auto-renewal, or a return window closing. */
+    Renewal("Renewal", true),
     Travel("Travel", false),
     Place("Place", false),
     Wifi("Wi-Fi", false),

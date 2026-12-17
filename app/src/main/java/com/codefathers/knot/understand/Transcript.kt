@@ -30,12 +30,17 @@ data class Transcript(
     val appLabel: String? = null,
     val chatTitle: String? = null,
     val isChat: Boolean = false,
+    /** Busy group: also ask for a short catch-up of what changed. */
+    val catchUp: Boolean = false,
+    /** What the user's friends call them, so mentions can be spotted. */
+    val myName: String? = null,
 ) {
     /** The text the model reads. Messages are numbered so it can point back at them. */
     fun render(openKnots: List<Pair<Long, String>> = emptyList()): String = buildString {
         append("Now: ${fmtDay(now.toLocalDate())} ${now.year}, ${fmtTime(now.toLocalTime())}.")
         appLabel?.let { append(" App: $it.") }
         chatTitle?.let { append(" Chat: $it.") }
+        if (catchUp) append(" Catch-up: yes.")
         append('\n')
         if (openKnots.isNotEmpty()) {
             append("Open knots:\n")

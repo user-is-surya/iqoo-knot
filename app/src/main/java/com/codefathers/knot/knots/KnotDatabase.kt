@@ -18,11 +18,18 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-@Database(entities = [Knot::class, KnotFts::class], version = 2, exportSchema = false)
+@Database(entities = [Knot::class, KnotFts::class], version = 3, exportSchema = false)
 abstract class KnotDatabase : RoomDatabase() {
     abstract fun knots(): KnotDao
 
     companion object {
+        private val V2_TO_V3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE knots ADD COLUMN attachment TEXT")
+                db.execSQL("ALTER TABLE knots ADD COLUMN origin TEXT")
+            }
+        }
+
         private val V1_TO_V2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE knots ADD COLUMN place TEXT")
@@ -36,7 +43,7 @@ abstract class KnotDatabase : RoomDatabase() {
             val passphrase = DbKey.passphrase(context)
             return Room.databaseBuilder(context, KnotDatabase::class.java, "knots.db")
                 .openHelperFactory(SupportOpenHelperFactory(passphrase))
-                .addMigrations(V1_TO_V2)
+                .addMigrations(V1_TO_V2, V2_TO_V3)
                 .build()
         }
     }

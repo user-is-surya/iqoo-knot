@@ -43,6 +43,10 @@ data class Knot(
     val sensitive: Boolean = false,
     /** "rules" or the model that filled the card, for the Lab screen. */
     val filledBy: String = "rules",
+    /** A private copy of the picture it came from (a ticket, a bill), in app storage. */
+    val attachment: String? = null,
+    /** Where the picture came from (a screenshot's content URI), so the sweeper can offer to clear it. */
+    val origin: String? = null,
 ) {
     val refList: List<Pair<String, String>>
         get() = refs.lines().filter { ':' in it }.map { it.substringBefore(':') to it.substringAfter(':') }

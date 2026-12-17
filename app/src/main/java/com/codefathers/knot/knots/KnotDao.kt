@@ -44,6 +44,9 @@ interface KnotDao {
     suspend fun openOwedWithAmount(): List<Knot>
 
     /** Open promises with a due date, to (re)schedule reminders. */
+    @Query("SELECT * FROM knots WHERE counterparty = :who COLLATE NOCASE AND dueAt IS NOT NULL AND status != 'Dismissed'")
+    suspend fun withCounterparty(who: String): List<Knot>
+
     @Query("SELECT * FROM knots WHERE status = 'Open' AND dueAt IS NOT NULL")
     suspend fun openWithDue(): List<Knot>
 
