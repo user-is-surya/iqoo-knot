@@ -1,0 +1,32 @@
+# build stuff
+.gradle/
+build/
+*/build/
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+
+# local config and secrets
+local.properties
+*.jks
+*.keystore
+keystore.properties
+.env
+
+# models are downloaded, never committed
+*.litertlm
+*.tflite
+*.task
+models/
+
+# private notes
+CLAUDE.local.md
+KNOT_STATE.md
