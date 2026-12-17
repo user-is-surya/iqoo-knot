@@ -350,7 +350,7 @@ private fun KnotDetail(k: Knot, repo: KnotRepository?, onDismiss: () -> Unit) {
             val actions = remember(k) { Actions.forInput(ActionInput.of(k), context) }
             if (actions.isNotEmpty() && k.status == Status.Open) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (a in actions) AssistChip(onClick = { a.run(context) }, label = { Text(a.label) })
+                    for (a in actions) AssistChip(onClick = { a.run(context, k.id, k.title) }, label = { Text(a.label) })
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

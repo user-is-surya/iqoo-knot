@@ -18,11 +18,19 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-@Database(entities = [Knot::class, KnotFts::class], version = 3, exportSchema = false)
+@Database(entities = [Knot::class, KnotFts::class, Activity::class], version = 4, exportSchema = false)
 abstract class KnotDatabase : RoomDatabase() {
     abstract fun knots(): KnotDao
+    abstract fun activity(): ActivityDao
 
     companion object {
+        private val V3_TO_V4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `activity` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `at` INTEGER NOT NULL, `what` TEXT NOT NULL, `knotId` INTEGER, `title` TEXT, `detail` TEXT)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_activity_at` ON `activity` (`at`)")
+            }
+        }
+
         private val V2_TO_V3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE knots ADD COLUMN attachment TEXT")
@@ -43,7 +51,7 @@ abstract class KnotDatabase : RoomDatabase() {
             val passphrase = DbKey.passphrase(context)
             return Room.databaseBuilder(context, KnotDatabase::class.java, "knots.db")
                 .openHelperFactory(SupportOpenHelperFactory(passphrase))
-                .addMigrations(V1_TO_V2, V2_TO_V3)
+                .addMigrations(V1_TO_V2, V2_TO_V3, V3_TO_V4)
                 .build()
         }
     }

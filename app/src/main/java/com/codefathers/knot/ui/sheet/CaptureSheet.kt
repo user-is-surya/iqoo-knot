@@ -141,6 +141,9 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
     // scam guard: lines that look like scams never become knots
     val scams = remember { transcript.lines.mapIndexedNotNull { i, l -> Scam.check(l.text).takeIf { it.isScam }?.let { i to it } } }
     val scamLines = remember { scams.map { it.first }.toSet() }
+    LaunchedEffect(Unit) {
+        for ((_, v) in scams) com.codefathers.knot.lab.Lab.logAsync("scam_blocked", null, capture.sourceLabel?.let { "In $it" }, v.reasons.take(2).joinToString(", "))
+    }
     fun split(list: List<Draft>) = (if (Features.isOn(Feature.SplitIt)) list.flatMap { Split.expand(it) ?: listOf(it) } else list)
         .filter { it.sourceIndex !in scamLines }
     var drafts by remember { mutableStateOf(split(Reading.fallback(transcript))) }
@@ -162,7 +165,10 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
         )
         val openKnots = all.filter { k -> open.any { it.id == k.id } }
         openTitles = openKnots.associate { it.id to it.title }
-        if (status == ReadStatus.Rules || status == ReadStatus.NoModel) drafts = split(Reading.fallback(transcript, open))
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        val rulesDrafts = withContext(Dispatchers.Default) { Reading.fallback(transcript, open) }
+        com.codefathers.knot.lab.Lab.record(context, "tier0", null, android.os.SystemClock.elapsedRealtime() - t0, inChars = capture.text.length)
+        if (status == ReadStatus.Rules || status == ReadStatus.NoModel) drafts = split(rulesDrafts)
         Log.i(TAG, "transcript lines=${transcript.lines.size} chat=${transcript.isChat} mine=${transcript.lines.count { it.speaker == ChatLine.ME }} " +
             "named=${transcript.lines.count { it.speaker != null && it.speaker != ChatLine.ME }} rules=${drafts.size} open=${open.size}")
         if (transcript.catchUp) catchUp = CatchUp.mentions(transcript, Features.myName)
@@ -513,7 +519,7 @@ private fun FoundCard(d: Draft, updatesTitle: String?, poll: PollInfo?, onTie: (
             val actions = remember(d) { Actions.forInput(ActionInput.of(d), context).filter { it.id != "share" && !(poll != null && it.id == "open_source") } }
             if (actions.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (a in actions) AssistChip(onClick = { a.run(context) }, label = { Text(a.label) })
+                    for (a in actions) AssistChip(onClick = { a.run(context, null, d.title) }, label = { Text(a.label) })
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 2.dp)) {
@@ -555,6 +561,7 @@ private fun PollVote(poll: PollInfo) {
                         if (ok) {
                             voted = if (poll.multi) voted + o.label else setOf(o.label)
                             note = "Voted for ${o.label}"
+                            com.codefathers.knot.lab.Lab.logAsync("vote", null, poll.question.take(80), o.label)
                         } else {
                             note = "Couldn't reach the poll. Keep it on screen and try again."
                         }

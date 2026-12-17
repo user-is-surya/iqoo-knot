@@ -24,7 +24,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             KnotTheme {
                 when (screen.value) {
-                    "settings" -> SettingsScreen(onBack = { screen.value = "ledger" })
+                    "settings" -> SettingsScreen(onBack = { screen.value = "ledger" }, onOpen = { screen.value = it })
+                    "privacy" -> com.codefathers.knot.ui.trust.PrivacyScreen(onBack = { screen.value = "settings" })
+                    "lab" -> com.codefathers.knot.ui.trust.LabScreen(onBack = { screen.value = "settings" })
+                    "activity" -> com.codefathers.knot.ui.trust.ActivityScreen(onBack = { screen.value = "settings" }, onOpenKnot = { id -> openId.value = id; screen.value = "ledger" })
                     "ask" -> AskScreen(onBack = { screen.value = "ledger" }, onOpenKnot = { id -> openId.value = id; screen.value = "ledger" })
                     else -> LedgerScreen(
                         openId.value, onOpened = { openId.value = null },

@@ -6,7 +6,19 @@ import com.codefathers.knot.promise.Reminders
 import kotlinx.coroutines.flow.Flow
 
 /** The one place the app reads and writes knots. */
-class KnotRepository(private val dao: KnotDao) {
+class KnotRepository(private val dao: KnotDao, private val log: ActivityDao) {
+
+    fun activity(): Flow<List<Activity>> = log.observe()
+    suspend fun clearActivity() = log.clear()
+
+    /** Writes one activity line. Never message text: what happened, to which knot, and a short detail. */
+    suspend fun log(what: String, knotId: Long? = null, title: String? = null, detail: String? = null) {
+        runCatching {
+            log.insert(Activity(at = System.currentTimeMillis(), what = what, knotId = knotId, title = title, detail = detail))
+            log.trim(System.currentTimeMillis() - 90L * 24 * 3600 * 1000)
+        }
+    }
+
 
     fun ledger(direction: Direction): Flow<List<Knot>> = dao.observeOpen(direction)
     fun saved(): Flow<List<Knot>> = dao.observeSaved()
@@ -20,6 +32,7 @@ class KnotRepository(private val dao: KnotDao) {
         val id = dao.insert(knot.copy(createdAt = now, updatedAt = now))
         dao.get(id)?.let { Reminders.schedule(KnotApp.instance, it) }
         Log.i(TAG, "tie id=$id type=${knot.type} dir=${knot.direction} due=${knot.dueAt != null} by=${knot.filledBy}")
+        log("tie", id, knot.title, listOfNotNull(knot.type.label, knot.sourceLabel?.let { "from $it" }).joinToString(", "))
         return id
     }
 
@@ -27,12 +40,14 @@ class KnotRepository(private val dao: KnotDao) {
         val k = knot.copy(updatedAt = System.currentTimeMillis(), snoozedUntil = null)
         dao.update(k)
         Reminders.schedule(KnotApp.instance, k)
+        log("edit", k.id, k.title)
     }
 
     suspend fun untie(id: Long, note: String?) {
         dao.markDone(id, System.currentTimeMillis(), note)
         Reminders.cancel(KnotApp.instance, id)
         Log.i(TAG, "untie id=$id auto=${note != null}")
+        log(if (note != null) "auto_untie" else "untie", id, dao.get(id)?.title, note?.take(80))
     }
 
     suspend fun recentOpen(limit: Int = 12) = dao.recentOpen(limit)
@@ -48,6 +63,7 @@ class KnotRepository(private val dao: KnotDao) {
             dao.markDone(id, now, "Settled by a later message: \"${from.sourceText.take(120)}\"")
             Reminders.cancel(KnotApp.instance, id)
             Log.i(TAG, "update id=$id settled")
+            log("auto_untie", id, old.title, "a later message said it's done")
             return true
         }
         dao.update(
@@ -64,16 +80,22 @@ class KnotRepository(private val dao: KnotDao) {
         )
         dao.get(id)?.let { Reminders.schedule(KnotApp.instance, it) }
         Log.i(TAG, "update id=$id changed")
+        log("edit", id, from.title, "updated by a later message")
         return false
     }
 
     suspend fun reopen(id: Long) {
         dao.reopen(id, System.currentTimeMillis())
+        log("reopen", id, dao.get(id)?.title)
         dao.get(id)?.let { Reminders.schedule(KnotApp.instance, it) }
     }
-    suspend fun snooze(id: Long, until: Long?) = dao.snooze(id, until, System.currentTimeMillis())
+    suspend fun snooze(id: Long, until: Long?) {
+        dao.snooze(id, until, System.currentTimeMillis())
+        log("snooze", id, dao.get(id)?.title)
+    }
     suspend fun delete(id: Long) {
         Reminders.cancel(KnotApp.instance, id)
+        log("delete", id, dao.get(id)?.title)
         dao.delete(id)
     }
 

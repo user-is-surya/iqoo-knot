@@ -73,6 +73,7 @@ fun FollowUpCard(k: Knot) {
                 OutlinedButton(onClick = {
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, draft)
                     context.startActivity(Intent.createChooser(send, "Send follow-up").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    com.codefathers.knot.lab.Lab.logAsync("follow_up", k.id, k.title, step.label)
                 }, shape = RoundedCornerShape(14.dp)) { Text("Send…") }
                 if (step == FollowUp.Step.Complaint) {
                     OutlinedButton(onClick = {

@@ -14,7 +14,8 @@ import kotlinx.coroutines.launch
 class KnotApp : Application() {
 
     /** Opened on first use, off the main thread by whoever asks first. */
-    val repository: KnotRepository by lazy { KnotRepository(KnotDatabase.open(this).knots()) }
+    val database: KnotDatabase by lazy { KnotDatabase.open(this) }
+    val repository: KnotRepository by lazy { KnotRepository(database.knots(), database.activity()) }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)

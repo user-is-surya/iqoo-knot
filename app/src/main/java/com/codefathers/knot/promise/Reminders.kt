@@ -158,6 +158,7 @@ object Reminders {
             .addAction(0, "Snooze 1 h", action(ACTION_SNOOZE, 2))
             .build()
         NotificationManagerCompat.from(context).notify(k.id.toInt(), n)
+        com.codefathers.knot.lab.Lab.logAsync("reminder", k.id, k.title, whenText)
         Log.i(TAG, "posted id=${k.id}")
     }
 

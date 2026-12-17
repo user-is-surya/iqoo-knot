@@ -138,6 +138,7 @@ object Gemma {
                         override fun onDone() {
                             val total = SystemClock.elapsedRealtime() - t1
                             Log.i(TAG, "read model=${spec.label} load_ms=$loadMs first_ms=$firstMs total_ms=$total knots=$emitted outChars=${acc.length} promptChars=${prompt.length}")
+                            com.codefathers.knot.lab.Lab.record(app, "read", spec.label, total, loadMs, firstMs, acc.length, prompt.length)
                             val digest = JsonCut.completedItems(acc.toString(), "digest").mapNotNull { item ->
                                 runCatching { JSONObject(item).let { it.getInt("m") to it.getString("say").trim() } }.getOrNull()
                             }
@@ -206,6 +207,7 @@ object Gemma {
                 conv.use { c ->
                     val out = c.sendMessage(Message.user(Contents.of(Content.ImageBytes(jpeg), Content.Text("Copy all the text in this picture.")))).toString()
                     Log.i(TAG, "see model=${spec.label} ms=${SystemClock.elapsedRealtime() - t0} chars=${out.length}")
+                    com.codefathers.knot.lab.Lab.record(app, "see", spec.label, SystemClock.elapsedRealtime() - t0, outChars = out.length)
                     out
                 }
             } catch (t: Throwable) {
@@ -233,6 +235,7 @@ object Gemma {
                 ).use { c ->
                     val out = c.sendMessage(Message.user(user)).toString().trim()
                     Log.i(TAG, "answer model=${spec.label} ms=${SystemClock.elapsedRealtime() - t0} chars=${out.length}")
+                    com.codefathers.knot.lab.Lab.record(app, "answer", spec.label, SystemClock.elapsedRealtime() - t0, outChars = out.length, inChars = user.length)
                     com.codefathers.knot.lab.DebugTrace.write(app, "answer", "SYSTEM\n$system\n\nUSER\n$user\n\nANSWER\n$out")
                     out
                 }
@@ -273,6 +276,7 @@ object Gemma {
                 )
                 engine = e; base = conv; loaded = spec; withVision = vision
                 Log.i(TAG, "load model=${spec.label} vision=$vision ms=${SystemClock.elapsedRealtime() - t0}")
+                com.codefathers.knot.lab.Lab.record(context, if (vision) "load_vision" else "load", spec.label, SystemClock.elapsedRealtime() - t0)
                 return spec
             } catch (t: Throwable) {
                 Log.w(TAG, "load failed model=${spec.label}: ${t.javaClass.simpleName}: ${t.message?.take(120)}")
@@ -296,7 +300,7 @@ object Gemma {
         base = null; engine = null; loaded = null; withVision = false
     }
 
-    private fun totalRamGb(context: Context): Double {
+    fun totalRamGb(context: Context): Double {
         val mi = ActivityManager.MemoryInfo()
         (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(mi)
         return mi.totalMem / 1e9

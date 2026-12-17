@@ -53,7 +53,11 @@ data class ActionInput(
  * intent is built up front so we can check an app exists before showing the button.
  */
 data class KnotAction(val id: String, val label: String, val intent: Intent, val chooser: String? = null) {
-    fun run(ctx: Context) = Actions.launch(ctx, if (chooser != null) Intent.createChooser(intent, chooser) else intent, id)
+    fun run(ctx: Context, knotId: Long? = null, title: String? = null) {
+        if (Actions.launch(ctx, if (chooser != null) Intent.createChooser(intent, chooser) else intent, id)) {
+            com.codefathers.knot.lab.Lab.logAsync("action", knotId, title, label)
+        }
+    }
 }
 
 /**
@@ -155,14 +159,16 @@ object Actions {
     private fun canRun(ctx: Context, i: Intent): Boolean =
         i.action == Intent.ACTION_SEND || ctx.packageManager.queryIntentActivities(i, 0).isNotEmpty()
 
-    fun launch(ctx: Context, i: Intent, what: String) {
-        try {
+    fun launch(ctx: Context, i: Intent, what: String): Boolean {
+        return try {
             if (ctx !is android.app.Activity) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             ctx.startActivity(i)
             Log.i(TAG, "action=$what")
+            true
         } catch (_: ActivityNotFoundException) {
             Log.w(TAG, "action=$what no app")
             Toast.makeText(ctx, "No app on this phone can do that", Toast.LENGTH_SHORT).show()
+            false
         }
     }
 }
