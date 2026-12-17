@@ -45,6 +45,9 @@ fun SettingsScreen(onBack: () -> Unit, onFeatureNeedsSetup: (Feature) -> Unit = 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val on by remember { Features.flow(context) }.collectAsState(Features.on)
+    val askSms = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok) scope.launch { Features.set(context, Feature.UntieSms, false) }
+    }
     // the sweeper needs to see photos: ask when it's switched on, switch it back off if refused
     val askPhotos = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ ->
         scope.launch {
@@ -101,6 +104,9 @@ fun SettingsScreen(onBack: () -> Unit, onFeatureNeedsSetup: (Feature) -> Unit = 
                                         else arrayOf(Sweeper.permission()),
                                     )
                                 }
+                                if (want && f == Feature.UntieSms &&
+                                    androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECEIVE_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                                ) askSms.launch(android.Manifest.permission.RECEIVE_SMS)
                                 if (want) onFeatureNeedsSetup(f)
                             },
                             colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary),

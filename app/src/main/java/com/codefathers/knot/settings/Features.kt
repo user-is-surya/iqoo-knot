@@ -23,6 +23,7 @@ enum class Feature(val key: String, val title: String, val blurb: String, val de
     TrialGuard("trial_guard", "Free-trial trap guard", "Warns you two days before a free trial turns paid, a plan auto-renews or a return window closes.", true),
     SplitIt("split_it", "Split it", "\"Split 4 ways\" becomes an IOU for each friend, with a nudge ready to send.", true),
     PromiseRecord("promise_record", "Promise record", "Remembers who keeps their word: \"Flipkart refunds on time 4 of 5\".", true),
+    UntieSms("untie_sms", "Untie from SMS", "When a credit SMS matches money you're owed, Knot unties it and tells you. Bank SMS are only checked for the amount, never saved.", false),
     ScreenshotSweeper("sweeper", "Screenshot sweeper", "Reads new screenshots on the phone and ties the tickets and bills in them. Once a ticket's day has passed, offers to clear it.", false),
     ;
 

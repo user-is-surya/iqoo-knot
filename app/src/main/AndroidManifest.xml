@@ -37,6 +37,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Untie from SMS only, asked for when the user switches it on -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <!-- Screenshot sweeper only, asked for when the user switches it on -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
@@ -115,6 +117,15 @@
         </receiver>
 
         <receiver android:name=".promise.NightBriefReceiver" android:exported="false" />
+        <receiver android:name=".promise.UntieUndoReceiver" android:exported="false" />
+        <receiver
+            android:name=".promise.SmsReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".promise.DayPassReceiver" android:exported="false" />
 
         <!-- Share to Knot -->
