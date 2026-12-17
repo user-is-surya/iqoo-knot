@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.codefathers.knot.ui.sheet.CaptureSheet
+import com.codefathers.knot.understand.llm.Gemma
 import com.codefathers.knot.ui.theme.KnotTheme
 
 /** "Share to Knot" for text and links. Images, PDFs and voice notes come through here too, later. */
@@ -16,6 +17,7 @@ class ShareActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        Gemma.warmUp(this)
 
         val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
         val body = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()

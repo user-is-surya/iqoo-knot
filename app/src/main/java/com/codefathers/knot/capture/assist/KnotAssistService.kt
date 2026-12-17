@@ -12,6 +12,7 @@ import android.speech.SpeechRecognizer
 import android.text.InputType
 import android.util.Log
 import com.codefathers.knot.capture.AssistActivity
+import com.codefathers.knot.understand.llm.Gemma
 
 /** Lets Knot be picked as the digital assistant ("Hold to Knot"). */
 class KnotAssistService : VoiceInteractionService() {
@@ -65,12 +66,15 @@ class KnotSession(context: Context) : VoiceInteractionSession(context) {
         val reshown = args?.getBoolean(ARG_RESHOWN) == true
         Log.i(TAG, "onShow flags=$showFlags withAssist=$withAssist reshown=$reshown")
         handled = false
+        // start loading Gemma now: the side key press is the earliest moment we know
+        Gemma.warmUp(context)
 
         // 1. Knot's own screen reader, if the user turned it on (works on One UI 9)
         val read = KnotReaderService.active?.readTopApp()
         if (read != null) {
             Log.i(TAG, "reader from=${read.sourcePackage} nodes=${read.nodes} len=${read.text.length}")
             handled = true
+            AssistActivity.pending = read
             openSheet(read.text, read.sourcePackage)
             return
         }

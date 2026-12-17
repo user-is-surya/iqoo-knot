@@ -7,7 +7,9 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.codefathers.knot.capture.assist.ScreenRead
 import com.codefathers.knot.ui.sheet.CaptureSheet
+import com.codefathers.knot.understand.llm.Gemma
 import com.codefathers.knot.ui.theme.KnotTheme
 
 enum class CaptureMode { Remember, Do, Screen }
@@ -20,6 +22,8 @@ data class Capture(
     val sourcePackage: String?,
     val sourceLabel: String?,
     val receivedAt: Long,
+    /** Hold to Knot: what was on screen, with positions, so we can tell who said what. */
+    val screen: ScreenRead? = null,
 )
 
 /**
@@ -34,6 +38,7 @@ abstract class ProcessTextActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        Gemma.warmUp(this)
         val capture = readCapture(intent)
         // never log the text itself, only its shape
         Log.i(TAG, "mode=${capture.mode} from=${capture.sourcePackage} len=${capture.text.length} readOnly=${capture.readOnly}")

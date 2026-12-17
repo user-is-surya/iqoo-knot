@@ -35,6 +35,10 @@ interface KnotDao {
     @Query("SELECT * FROM knots WHERE status = 'Done' ORDER BY doneAt DESC LIMIT :limit")
     fun observeUntied(limit: Int = 50): Flow<List<Knot>>
 
+    /** The latest open knots, so Gemma can see what a new message might change. */
+    @Query("SELECT * FROM knots WHERE status = 'Open' ORDER BY updatedAt DESC LIMIT :limit")
+    suspend fun recentOpen(limit: Int = 12): List<Knot>
+
     /** Open money promises owed to the user: candidates when a credit SMS arrives. */
     @Query("SELECT * FROM knots WHERE status = 'Open' AND direction = 'OwedToYou' AND amountPaise IS NOT NULL")
     suspend fun openOwedWithAmount(): List<Knot>

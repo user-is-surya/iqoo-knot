@@ -29,6 +29,10 @@ data class Knot(
     val sourceText: String,
     val sourcePackage: String? = null,
     val sourceLabel: String? = null,
+    val place: String? = null,
+    /** Who wrote the message: "me", a name, or null. */
+    val speaker: String? = null,
+    val chatTitle: String? = null,
     val status: Status = Status.Open,
     val createdAt: Long,
     val updatedAt: Long,

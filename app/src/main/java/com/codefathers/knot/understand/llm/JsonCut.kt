@@ -26,6 +26,32 @@ object JsonCut {
         }
     }
 
+    /**
+     * The objects of the array under [arrayKey] that are complete so far, while the model is still
+     * writing. Called again with more text, it returns the same items plus any new ones.
+     */
+    fun completedItems(raw: String, arrayKey: String): List<String> {
+        val k = raw.indexOf("\"$arrayKey\"")
+        if (k < 0) return emptyList()
+        val open = raw.indexOf('[', k)
+        if (open < 0) return emptyList()
+        val out = ArrayList<String>()
+        var i = open + 1
+        while (i < raw.length) {
+            val c = raw[i]
+            if (c == ']') break
+            if (c == '{') {
+                val end = balancedEnd(raw, i)
+                if (end < 0) break
+                out += raw.substring(i, end + 1)
+                i = end + 1
+                continue
+            }
+            i++
+        }
+        return out
+    }
+
     private fun balancedEnd(s: String, start: Int): Int {
         var depth = 0
         var inString = false

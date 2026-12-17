@@ -7,6 +7,8 @@ import android.util.Base64
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
 import java.io.File
 import java.security.KeyStore
@@ -16,16 +18,25 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-@Database(entities = [Knot::class, KnotFts::class], version = 1, exportSchema = false)
+@Database(entities = [Knot::class, KnotFts::class], version = 2, exportSchema = false)
 abstract class KnotDatabase : RoomDatabase() {
     abstract fun knots(): KnotDao
 
     companion object {
+        private val V1_TO_V2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE knots ADD COLUMN place TEXT")
+                db.execSQL("ALTER TABLE knots ADD COLUMN speaker TEXT")
+                db.execSQL("ALTER TABLE knots ADD COLUMN chatTitle TEXT")
+            }
+        }
+
         fun open(context: Context): KnotDatabase {
             System.loadLibrary("sqlcipher")
             val passphrase = DbKey.passphrase(context)
             return Room.databaseBuilder(context, KnotDatabase::class.java, "knots.db")
                 .openHelperFactory(SupportOpenHelperFactory(passphrase))
+                .addMigrations(V1_TO_V2)
                 .build()
         }
     }
