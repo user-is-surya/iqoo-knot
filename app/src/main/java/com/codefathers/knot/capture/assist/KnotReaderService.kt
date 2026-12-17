@@ -137,8 +137,8 @@ class KnotReaderService : AccessibilityService() {
     /** After Knot's sheet steps aside: wait for the chat to be reachable (up to ~2.5 s), then vote. */
     suspend fun voteWhenVisible(question: String, option: String, pkg: String? = lastPackage): Vote {
         var last = Vote.Hidden
-        repeat(12) {
-            kotlinx.coroutines.delay(200)
+        repeat(30) {
+            kotlinx.coroutines.delay(100)
             last = vote(question, option, pkg)
             if (last != Vote.Hidden) return last
         }

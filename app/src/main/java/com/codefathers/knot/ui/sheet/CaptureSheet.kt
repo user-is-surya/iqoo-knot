@@ -544,9 +544,17 @@ private fun FoundCard(d: Draft, updatesTitle: String?, poll: PollInfo?, onTie: (
 
 /** Vote right here: Knot taps the option in the chat underneath, only when you tap it here. */
 @Composable
-private fun PollVote(poll: PollInfo) {
+private fun PollVote(poll: PollInfo, appLabel: String? = null) {
     val scope = rememberCoroutineScope()
-    val activity = LocalContext.current.let { c ->
+    val context = LocalContext.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val label = appLabel ?: remember {
+        KnotReaderService.lastPackage?.let { pkg ->
+            if (pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b") "WhatsApp"
+            else runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrNull()
+        }
+    }
+    val activity = context.let { c ->
         var x: android.content.Context? = c
         while (x is android.content.ContextWrapper && x !is android.app.Activity) x = x.baseContext
         x as? android.app.Activity
@@ -567,17 +575,23 @@ private fun PollVote(poll: PollInfo) {
                     scope.launch {
                         var r = withContext(Dispatchers.Default) { reader.vote(poll.question, o.label) }
                         if (r == KnotReaderService.Vote.Hidden) {
-                            // our own sheet covers the chat: step aside, vote, come back
+                            // Android can't reach a chat that our own sheet fully covers: say so, step aside,
+                            // tap the option in the chat, let the tick show, then come back
                             val act = activity
+                            val app = label ?: "the chat"
+                            note = "Voting in $app…"
+                            delay(250)
+                            android.widget.Toast.makeText(context, "Voting for ${o.label}…", android.widget.Toast.LENGTH_SHORT).show()
                             act?.moveTaskToBack(true)
                             r = reader.voteWhenVisible(poll.question, o.label)
-                            delay(700) // long enough to see the tick land in the chat
+                            delay(450)
                             act?.let { reader.bringBack(it.taskId) }
                         }
                         when (r) {
                             KnotReaderService.Vote.Done -> {
                                 voted = if (poll.multi) voted + o.label else setOf(o.label)
-                                note = "Voted for ${o.label}"
+                                note = "Voted for ${o.label} ✓"
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
                                 com.codefathers.knot.lab.Lab.logAsync("vote", null, poll.question.take(80), o.label)
                             }
                             KnotReaderService.Vote.NotFound -> note = "The poll scrolled out of view. Scroll back to it and try again."
