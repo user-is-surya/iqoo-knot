@@ -118,5 +118,5 @@ object RulesRouter {
     private val DOCUMENT = rx("hall ticket", "admit card", "e-?ticket", "certificate", "marksheet", "receipt", "statement")
     private val ADDRESS = rx("(?<!\\d)\\d{6}(?!\\d)", "road", "street", "nagar", "colony", "layout", "cross", "main road", "opp(?:osite)?", "near", "landmark", "floor")
     private val LIST = Regex("(?m)(?:^\\s*(?:[-*•]|\\d+[.)])\\s+\\S.*\\n?){3,}")
-    private val BARE_AMOUNT = Regex("(?:owe|owes|pay|return|give|tharanum|dena|dene)\\D{0,20}?(\\d{2,7})(?![\\d,])")
+    private val BARE_AMOUNT = Regex("(?:owe|owes|pay|return|give|tharanum|dena|dene)\\D{0,20}?(\\d{2,7})(?!\\d|,\\d)")
 }
