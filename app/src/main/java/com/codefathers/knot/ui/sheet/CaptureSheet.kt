@@ -1,5 +1,7 @@
 package com.codefathers.knot.ui.sheet
 
+import com.codefathers.knot.understand.ScamVerdict
+import com.codefathers.knot.understand.Scam
 import com.codefathers.knot.knots.CardType
 import androidx.compose.material3.FilterChip
 import com.codefathers.knot.capture.assist.KnotReaderService
@@ -136,7 +138,11 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
     val now = remember { LocalDateTime.ofInstant(Instant.ofEpochMilli(capture.receivedAt), ZoneId.systemDefault()) }
 
     val transcript = remember { buildTranscript(capture, now) }
-    fun split(list: List<Draft>) = if (Features.isOn(Feature.SplitIt)) list.flatMap { Split.expand(it) ?: listOf(it) } else list
+    // scam guard: lines that look like scams never become knots
+    val scams = remember { transcript.lines.mapIndexedNotNull { i, l -> Scam.check(l.text).takeIf { it.isScam }?.let { i to it } } }
+    val scamLines = remember { scams.map { it.first }.toSet() }
+    fun split(list: List<Draft>) = (if (Features.isOn(Feature.SplitIt)) list.flatMap { Split.expand(it) ?: listOf(it) } else list)
+        .filter { it.sourceIndex !in scamLines }
     var drafts by remember { mutableStateOf(split(Reading.fallback(transcript))) }
     var status by remember { mutableStateOf<ReadStatus>(if (Gemma.available(context)) ReadStatus.Rules else ReadStatus.NoModel) }
     var catchUp by remember { mutableStateOf<List<CatchUpLine>>(emptyList()) }
@@ -242,6 +248,7 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
                     },
                     from = from,
                     transcript = transcript,
+                    scams = scams,
                     catchUp = catchUp,
                     openTitles = openTitles,
                     onTie = { tie(it) },
@@ -319,6 +326,7 @@ private fun FoundList(
     heading: String,
     from: String?,
     transcript: Transcript,
+    scams: List<Pair<Int, ScamVerdict>>,
     catchUp: List<CatchUpLine>,
     openTitles: Map<Long, String>,
     onTie: (Draft) -> Unit,
@@ -328,9 +336,14 @@ private fun FoundList(
 ) {
     SheetHeader(heading, from)
     StatusLine(status, drafts.size, tiedCount)
+    for ((i, v) in scams) ScamCard(transcript.lines[i], v)
     if (catchUp.isNotEmpty()) CatchUpCard(catchUp, transcript)
 
     val reading = status is ReadStatus.Loading || status == ReadStatus.Reading || status == ReadStatus.Rules
+    if (drafts.isEmpty() && !reading && scams.isNotEmpty()) {
+        PrimaryButton("Close", onClose)
+        return
+    }
     if (drafts.isEmpty() && !reading) {
         Text(
             if (transcript.isChat) "Nothing here with a date, a promise or a detail worth keeping."
@@ -363,6 +376,24 @@ private fun FoundList(
     }
     if (fresh.size > 1) PrimaryButton("Tie all ${fresh.size}", onTieAll)
     PrivacyLine(if (transcript.isChat) "Only this screen was read, because you asked. It stays on this phone." else "Read and kept on this phone. Nothing was sent anywhere.")
+}
+
+/** A scam, said plainly: what it is, why we think so, and what to do. Never tied. */
+@Composable
+private fun ScamCard(line: ChatLine, v: ScamVerdict) {
+    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("This looks like a scam", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onErrorContainer)
+            for (r in v.reasons.take(4)) Text("• It $r", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+            Text(
+                "Don't click its link, call its number or share any code. Banks and the EB never ask for KYC or payment through a message. " +
+                    "Report it at sancharsaathi.gov.in (Chakshu) or call 1930.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+            Text("“${line.text.trim().take(160)}”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.75f), maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text("Knot didn't save this.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+        }
+    }
 }
 
 @Composable
