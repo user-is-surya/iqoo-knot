@@ -60,7 +60,12 @@ object Reminders {
         } else {
             localOf(due).toLocalDate().atTime(LocalTime.of(9, 0)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         }
-        return at.takeIf { it > now }
+        if (at > now) return at
+        // late: nudge on the ladder (1, 3 and 7 days after), only for promises made to the user
+        if (k.direction != Direction.OwedToYou) return null
+        val day = localOf(due).toLocalDate()
+        return listOf(1L, 3L, 7L).map { day.plusDays(it).atTime(LocalTime.of(10, 0)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() }
+            .firstOrNull { it > now }
     }
 
     fun schedule(context: Context, k: Knot) {
@@ -121,7 +126,9 @@ object Reminders {
         }
         ensureChannel(context)
         val due = k.dueAt?.let { localOf(it) }
+        val late = FollowUp.daysLate(k)?.takeIf { it > 0 }
         val whenText = when {
+            late != null -> "$late day${if (late == 1L) "" else "s"} late. Tap to follow up"
             due == null -> "Due today"
             k.dueHasTime -> "Due at ${fmtTime(due.toLocalTime())}"
             else -> "Due today"

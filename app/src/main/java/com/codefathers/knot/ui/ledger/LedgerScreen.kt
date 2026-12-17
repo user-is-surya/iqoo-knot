@@ -343,8 +343,10 @@ private fun KnotDetail(k: Knot, repo: KnotRepository?, onDismiss: () -> Unit) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     k.sourceLabel?.let { Text("From $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     Text("“${k.sourceText.trim()}”", style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis)
+                    EnglishVersion(k.sourceText.trim())
                 }
             }
+            if (k.status == Status.Open) FollowUpCard(k)
             val actions = remember(k) { Actions.forInput(ActionInput.of(k), context) }
             if (actions.isNotEmpty() && k.status == Status.Open) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

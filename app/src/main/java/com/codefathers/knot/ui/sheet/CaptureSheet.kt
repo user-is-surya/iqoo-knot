@@ -508,6 +508,7 @@ private fun FoundCard(d: Draft, updatesTitle: String?, poll: PollInfo?, onTie: (
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
+            com.codefathers.knot.ui.ledger.EnglishVersion(d.text.trim())
             if (poll != null) PollVote(poll)
             val actions = remember(d) { Actions.forInput(ActionInput.of(d), context).filter { it.id != "share" && !(poll != null && it.id == "open_source") } }
             if (actions.isNotEmpty()) {
@@ -592,6 +593,7 @@ private fun DraftEditor(draft: Draft, from: String?, onBack: () -> Unit, onTie: 
                 modifier = Modifier.padding(14.dp),
             )
         }
+        com.codefathers.knot.ui.ledger.EnglishVersion((draft.fullText ?: draft.text).trim())
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 52.dp)) { Text("Back") }
