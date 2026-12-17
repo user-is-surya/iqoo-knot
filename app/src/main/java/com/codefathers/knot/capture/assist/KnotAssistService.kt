@@ -141,7 +141,13 @@ class KnotSession(context: Context) : VoiceInteractionSession(context) {
         val intent = Intent(context, AssistActivity::class.java)
             .putExtra(AssistActivity.EXTRA_TEXT, text)
             .putExtra(AssistActivity.EXTRA_SOURCE, sourcePackage)
-        startAssistantActivity(intent)
+        try {
+            startAssistantActivity(intent)
+        } catch (e: IllegalStateException) {
+            // the session was already hidden (e.g. a second callback arrived late): open it as a normal screen
+            Log.w(TAG, "session hidden, opening sheet directly")
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
         hide()
     }
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- debug builds only: model test bench, started from adb -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".lab.LlmSpikeActivity"
+            android:exported="true"
+            android:label="Knot model bench" />
+    </application>
+</manifest>
