@@ -46,6 +46,7 @@ class KnotRepository(private val dao: KnotDao, private val log: ActivityDao) {
     suspend fun untie(id: Long, note: String?) {
         dao.markDone(id, System.currentTimeMillis(), note)
         Reminders.cancel(KnotApp.instance, id)
+        com.codefathers.knot.promise.Countdown.stop(KnotApp.instance, id)
         Log.i(TAG, "untie id=$id auto=${note != null}")
         log(if (note != null) "auto_untie" else "untie", id, dao.get(id)?.title, note?.take(80))
     }
@@ -95,6 +96,7 @@ class KnotRepository(private val dao: KnotDao, private val log: ActivityDao) {
     }
     suspend fun delete(id: Long) {
         Reminders.cancel(KnotApp.instance, id)
+        com.codefathers.knot.promise.Countdown.stop(KnotApp.instance, id)
         log("delete", id, dao.get(id)?.title)
         dao.delete(id)
     }

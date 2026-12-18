@@ -71,6 +71,7 @@ object Reminders {
     fun schedule(context: Context, k: Knot) {
         val am = context.getSystemService(AlarmManager::class.java)
         DayPass.schedule(context, k)
+        Countdown.refresh(context, k)
         val pi = pending(context, k.id)
         val at = whenFor(k)
         if (at == null) {
@@ -89,12 +90,14 @@ object Reminders {
         context.getSystemService(AlarmManager::class.java).cancel(pending(context, id))
         NotificationManagerCompat.from(context).cancel(id.toInt())
         DayPass.cancel(context, id)
+        Countdown.cancel(context, id)
     }
 
     /** After a reboot or an app update, alarms are gone: set them again. */
     suspend fun rescheduleAll(context: Context) {
         val list = KnotApp.instance.repository.openWithDue()
         list.forEach { schedule(context, it) }
+        Countdown.restore(context)
         com.codefathers.knot.settings.FeatureHooks.restore(context)
         Log.i(TAG, "rescheduled ${list.size}")
     }

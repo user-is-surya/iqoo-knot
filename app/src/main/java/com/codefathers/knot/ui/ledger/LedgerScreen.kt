@@ -352,9 +352,19 @@ private fun KnotDetail(k: Knot, repo: KnotRepository?, onDismiss: () -> Unit) {
             }
             if (k.status == Status.Open) FollowUpCard(k)
             val actions = remember(k) { Actions.forInput(ActionInput.of(k), context) }
-            if (actions.isNotEmpty() && k.status == Status.Open) {
+            val countable = com.codefathers.knot.promise.Countdown.canCount(k)
+            var counting by remember(k.id) { mutableStateOf(com.codefathers.knot.promise.Countdown.isPinned(context, k.id)) }
+            if ((actions.isNotEmpty() || countable) && k.status == Status.Open) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (a in actions) AssistChip(onClick = { a.run(context, k.id, k.title) }, label = { Text(a.label) })
+                    if (countable) AssistChip(
+                        onClick = {
+                            if (counting) com.codefathers.knot.promise.Countdown.stop(context, k.id)
+                            else com.codefathers.knot.promise.Countdown.start(context, k)
+                            counting = !counting
+                        },
+                        label = { Text(if (counting) "Stop countdown" else "Live countdown") },
+                    )
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
