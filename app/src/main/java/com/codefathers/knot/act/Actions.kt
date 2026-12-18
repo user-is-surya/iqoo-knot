@@ -1,5 +1,12 @@
 package com.codefathers.knot.act
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.net.wifi.WifiNetworkSuggestion
+import android.os.Build
+import android.os.PersistableBundle
+import android.provider.Settings
 import com.codefathers.knot.understand.tier0.fmtDay
 import com.codefathers.knot.understand.tier0.fmtTime
 import android.content.ActivityNotFoundException
@@ -52,8 +59,13 @@ data class ActionInput(
  * One thing Knot can do for you. It only ever opens an app with the details filled in; the
  * intent is built up front so we can check an app exists before showing the button.
  */
-data class KnotAction(val id: String, val label: String, val intent: Intent, val chooser: String? = null) {
+data class KnotAction(
+    val id: String, val label: String, val intent: Intent, val chooser: String? = null,
+    /** Put this on the clipboard first (marked sensitive), e.g. a Wi-Fi password on older phones. */
+    val copy: String? = null,
+) {
     fun run(ctx: Context, knotId: Long? = null, title: String? = null) {
+        copy?.let { Actions.copySensitive(ctx, it) }
         if (Actions.launch(ctx, if (chooser != null) Intent.createChooser(intent, chooser) else intent, id)) {
             com.codefathers.knot.lab.Lab.logAsync("action", knotId, title, label)
         }
@@ -109,6 +121,8 @@ object Actions {
             add(KnotAction("maps", "Directions", Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(place)))))
         }
 
+        a.ref(Entity.Kind.WifiName)?.let { ssid -> add(wifi(ssid, a.ref(Entity.Kind.WifiPassword))) }
+
         a.ref(Entity.Kind.Phone)?.let { phone ->
             add(KnotAction("call", "Call", Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone.filter { it.isDigit() || it == '+' }))))
         }
@@ -140,6 +154,36 @@ object Actions {
             a.place?.let { append("\n$it") }
         }
         add(KnotAction("share", "Share", Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, body), "Share"))
+    }
+
+    /**
+     * Join a Wi-Fi network. Android 11+: the system's own "Save this network?" sheet, filled in,
+     * one tap (no permission needed, works on any phone maker's Android). Older phones, or a
+     * password WPA2 can't take: the password goes on the clipboard and the Wi-Fi panel opens.
+     */
+    fun wifi(ssid: String, password: String?): KnotAction {
+        val wpaOk = password == null || password.length in 8..63
+        if (Build.VERSION.SDK_INT >= 30 && wpaOk) {
+            val suggestion = WifiNetworkSuggestion.Builder().setSsid(ssid)
+                .apply { if (password != null) setWpa2Passphrase(password) }
+                .build()
+            return KnotAction(
+                "wifi", "Join $ssid",
+                Intent(Settings.ACTION_WIFI_ADD_NETWORKS).putParcelableArrayListExtra(Settings.EXTRA_WIFI_NETWORK_LIST, arrayListOf(suggestion)),
+            )
+        }
+        val panel = if (Build.VERSION.SDK_INT >= 29) Intent(Settings.Panel.ACTION_WIFI) else Intent(Settings.ACTION_WIFI_SETTINGS)
+        return KnotAction("wifi", "Join $ssid", panel, copy = password)
+    }
+
+    fun copySensitive(ctx: Context, text: String) {
+        val cm = ctx.getSystemService(ClipboardManager::class.java) ?: return
+        val clip = ClipData.newPlainText("Knot", text)
+        clip.description.extras = PersistableBundle().apply {
+            putBoolean(if (Build.VERSION.SDK_INT >= 33) ClipDescription.EXTRA_IS_SENSITIVE else "android.content.extra.IS_SENSITIVE", true)
+        }
+        cm.setPrimaryClip(clip)
+        if (Build.VERSION.SDK_INT < 33) Toast.makeText(ctx, "Password copied", Toast.LENGTH_SHORT).show()
     }
 
     private val NO_CALENDAR = setOf(CardType.Wifi, CardType.Reference, CardType.Contact, CardType.Place)
