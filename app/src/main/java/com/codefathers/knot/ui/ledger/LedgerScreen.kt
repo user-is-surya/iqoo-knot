@@ -304,6 +304,7 @@ private fun KnotDetail(k: Knot, repo: KnotRepository?, onDismiss: () -> Unit) {
                 return@Column
             }
             Text(if (untying) "Untied" else k.title, style = MaterialTheme.typography.headlineSmall)
+            com.codefathers.knot.ui.elder.ReadAloud(k)
             val record by produceState<com.codefathers.knot.knots.PromiseRecord?>(null, k.counterparty) {
                 val who = k.counterparty
                 value = if (who != null && repo != null && com.codefathers.knot.settings.Features.isOn(com.codefathers.knot.settings.Feature.PromiseRecord)) {
