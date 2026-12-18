@@ -72,9 +72,11 @@ object Meaning {
     }
 
     // Measured on the M35 (EmbeddingGemma 2 text, 256 numbers, 6 cards): a paraphrased question
-    // scored its card 0.77-0.80 and the others 0.56-0.69; an unrelated one scored all of them 0.60-0.64.
+    // scored its card 0.77-0.80 and the others 0.56-0.69; an unrelated one scored all of them 0.60-0.64
+    // (best 0.04 above the middle); Hinglish "paisa kab wapas aayega" put the refund 0.07 above the middle.
+    // Few samples, so this leans towards finding: Gemma still says "not found" when the cards don't answer.
     const val FLOOR = 0.55f
     const val SURE = 0.75f
-    const val SPREAD = 0.08f
+    const val SPREAD = 0.06f
     const val MARGIN = 0.08f
 }
