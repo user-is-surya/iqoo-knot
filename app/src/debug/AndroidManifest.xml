@@ -6,5 +6,9 @@
             android:name=".lab.LlmSpikeActivity"
             android:exported="true"
             android:label="Knot model bench" />
+        <activity
+            android:name=".lab.EvalActivity"
+            android:exported="true"
+            android:label="Knot eval" />
     </application>
 </manifest>

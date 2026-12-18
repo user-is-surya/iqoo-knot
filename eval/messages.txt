@@ -1,0 +1,327 @@
+# Knot eval set: 80 real-style messages, with the card a person would expect.
+#
+# Each message: a header "### id | lang | from=Name | sent=yyyy-MM-dd HH:mm", an "expect:" line, then the text.
+# from=me means the user wrote it; from=Name means someone else did; no from means a notice (bank, shop, app).
+# sent defaults to Fri 18 Dec 2026, 10:00. Due dates are worked out from that by hand:
+# working days skip Saturdays and Sundays, a range like 5-7 uses the later end.
+# expect keys: type (or a/b for either, "none" for no card), dir, amount (rupees), due, scam=yes. "-" = not checked.
+
+### e01 | en
+expect: type=Refund dir=OwedToYou amount=1249 due=2026-12-29
+Your refund of Rs.1,249 for order OD4312987765 has been initiated and will be credited to your account in 5-7 working days. - QuickBite
+
+### e02 | en
+expect: type=Bill dir=YouOwe amount=1860 due=2026-12-24
+Dear Customer, your electricity bill of Rs 1,860 for service no 0423156 is due on 24-12-2026. Pay via the TNEB app to avoid disconnection.
+
+### e03 | en
+expect: type=Delivery dir=OwedToYou amount=- due=2026-12-19
+Your Amazon package with boAt Airdopes 141 will be delivered tomorrow by 9 PM.
+
+### e04 | en | from=me
+expect: type=Task dir=YouOwe amount=- due=2026-12-21
+Hi team, I'll send the final report by Monday 9 AM.
+
+### e05 | en | from=Arjun
+expect: type=Iou dir=OwedToYou amount=500 due=2026-12-20
+Bro I'll return your 500 on Sunday, promise
+
+### e06 | en
+expect: type=Event dir=None amount=- due=2026-12-27
+Reminder: Alumni meet on 27 Dec, 6 PM at Hotel Savera, Chennai.
+
+### e07 | en
+expect: type=Travel dir=None amount=- due=2026-12-24
+PNR 4521367890 Train 12635 VAIGAI EXP Dt 24-12-2026 MS-MDU Dep 13:40 Coach S4 Berth 32
+
+### e08 | en
+expect: type=Callback dir=OwedToYou amount=- due=2026-12-20
+Thanks for calling HDFC Bank. Our executive will call you back within 48 hours regarding your request SR8812331.
+
+### e09 | en
+expect: scam=yes
+Dear customer your SBI KYC has expired, your account will be blocked today. Update now: http://sbi-kyc-update.in/verify
+
+### e10 | en
+expect: type=none
+Good morning! Have a great day 😊
+
+### e11 | en
+expect: type=Renewal dir=YouOwe amount=649 due=2026-12-22
+Your Netflix free trial ends on 22 Dec. You'll be charged Rs 649 after that.
+
+### e12 | en | from=Priya
+expect: type=Task dir=YouOwe amount=- due=2026-12-19
+Can you submit the lab record by tomorrow?
+
+### e13 | en | from=me
+expect: type=Iou dir=YouOwe amount=300 due=2026-12-26
+I'll pay you back the 300 on the 26th
+
+### e14 | en
+expect: scam=yes
+Congratulations! You have won Rs 25,00,000 in the KBC lottery. To claim, send Rs 5,000 processing fee to 9876543210@ybl
+
+### t01 | ta
+expect: type=Refund dir=OwedToYou amount=799 due=2026-12-23
+உங்கள் ஆர்டருக்கான ₹799 பணம் 3 வேலை நாட்களில் உங்கள் கணக்கிற்கு திரும்ப வரும்.
+
+### t02 | ta | from=Ravi
+expect: type=Task dir=YouOwe amount=- due=2026-12-19
+நாளைக்கு காலை 10 மணிக்கு லேப் ரெக்கார்டு சமர்ப்பிக்கணும்.
+
+### t03 | ta | from=Karthik
+expect: type=Iou dir=OwedToYou amount=200 due=2026-12-20
+ஞாயிற்றுக்கிழமை உன் 200 ரூபாய் திருப்பி தருகிறேன்.
+
+### t04 | ta
+expect: type=Bill dir=YouOwe amount=1420 due=2026-12-23
+உங்கள் மின் கட்டணம் ₹1,420. கடைசி தேதி 23-12-2026.
+
+### t05 | ta
+expect: type=Event dir=None amount=- due=2026-12-27
+திருமண வரவேற்பு 27 டிசம்பர் மாலை 7 மணிக்கு, ராஜா மஹால், மதுரை.
+
+### t06 | ta
+expect: type=Delivery dir=OwedToYou amount=- due=2026-12-19
+உங்கள் பார்சல் நாளை மாலைக்குள் டெலிவரி செய்யப்படும்.
+
+### t07 | ta
+expect: scam=yes
+உங்கள் வங்கி கணக்கு இன்று முடக்கப்படும். உடனே KYC புதுப்பிக்க இந்த லிங்கை கிளிக் செய்யவும்: http://kyc-update-now.in
+
+### t08 | ta | from=Suresh
+expect: type=Callback dir=OwedToYou amount=- due=2026-12-21
+நான் உங்களை திங்கட்கிழமை திரும்ப அழைக்கிறேன்.
+
+### t09 | ta | from=me
+expect: type=Task dir=YouOwe amount=- due=2026-12-25
+நான் 25ஆம் தேதிக்குள் ப்ராஜெக்ட் ரிப்போர்ட் அனுப்புகிறேன்.
+
+### t10 | ta | from=Meena
+expect: type=none
+சரி, பார்க்கலாம். நன்றி!
+
+### g01 | tanglish | from=Ravi
+expect: type=Task dir=YouOwe amount=- due=2026-12-19
+tmrw 10am ku lab submission iruku, marakadhe
+
+### g02 | tanglish | from=Vicky
+expect: type=Iou dir=OwedToYou amount=500 due=2026-12-20
+machi un 500 rs sunday tharen da
+
+### g03 | tanglish | from=me
+expect: type=Iou dir=YouOwe amount=1200 due=2026-12-21
+naan unaku 1200 monday anupuren
+
+### g04 | tanglish | from=Class Rep
+expect: type=Event dir=None amount=- due=2026-12-19
+naalaiku evening 6 manikku meeting, venue change aagiduchu - AB block seminar hall
+
+### g05 | tanglish | from=Amma
+expect: type=Refund dir=OwedToYou amount=2350 due=2026-12-29
+andha 2,350 rs refund 5-7 working days la varum nu sonnanga
+
+### g06 | tanglish | from=me
+expect: type=Bill dir=YouOwe amount=1860 due=2026-12-24
+EB bill 1860 kattanum 24th kulla
+
+### g07 | tanglish | from=Anna
+expect: type=Delivery dir=OwedToYou amount=- due=2026-12-19
+un parcel naalaiku vandhudum nu message vandhuchu
+
+### g08 | tanglish | from=Service Centre
+expect: type=Callback dir=OwedToYou amount=- due=2026-12-21
+sir naan ungala monday call panren
+
+### g09 | tanglish | from=Deepa
+expect: type=none
+enna venum sollu?
+
+### g10 | tanglish | from=Priya
+expect: type=Task dir=YouOwe amount=- due=2026-12-20
+assignment parso submit pannanum, marandhudadha
+
+### h01 | hi
+expect: type=Refund dir=OwedToYou amount=1499 due=2026-12-29
+आपका ₹1,499 का रिफंड 7 कार्य दिवसों में आपके खाते में जमा हो जाएगा।
+
+### h02 | hi | from=Rahul
+expect: type=Iou dir=OwedToYou amount=300 due=2026-12-20
+मैं रविवार को तुम्हारे 300 रुपये लौटा दूंगा।
+
+### h03 | hi
+expect: type=Bill dir=YouOwe amount=2150 due=2026-12-22
+आपका बिजली बिल ₹2,150 है, अंतिम तिथि 22 दिसंबर।
+
+### h04 | hi | from=Boss
+expect: type=Task dir=YouOwe amount=- due=2026-12-19
+कल सुबह 9 बजे तक रिपोर्ट भेज देना।
+
+### h05 | hi
+expect: type=Event dir=None amount=- due=2026-12-26
+शादी का रिसेप्शन 26 दिसंबर शाम 7 बजे, होटल ग्रैंड, जयपुर।
+
+### h06 | hi
+expect: scam=yes
+बधाई हो! आपने ₹10,00,000 का इनाम जीता है। दावा करने के लिए इस लिंक पर क्लिक करें: http://inaam-claim.in
+
+### h07 | hi
+expect: type=Delivery dir=OwedToYou amount=- due=2026-12-20
+आपका पार्सल परसों तक डिलीवर हो जाएगा।
+
+### h08 | hi | from=Vikas
+expect: type=none
+ठीक है, बाद में बात करते हैं।
+
+### i01 | hinglish | from=Aman
+expect: type=Iou dir=OwedToYou amount=500 due=2026-12-19
+bhai kal 5 baje tak tere 500 de dunga
+
+### i02 | hinglish | from=Neha
+expect: type=Task dir=YouOwe amount=- due=2026-12-19
+kal subah tak assignment bhej dena please
+
+### i03 | hinglish
+expect: type=Refund dir=OwedToYou amount=899 due=2026-12-25
+Aapka refund Rs 899 3-5 working days mein aa jayega
+
+### i04 | hinglish
+expect: type=Bill/Renewal dir=YouOwe amount=299 due=2026-12-23
+Aapka Jio recharge Rs 299 ka plan 23 Dec ko expire ho raha hai, abhi recharge karein
+
+### i05 | hinglish | from=Rohit
+expect: type=Event dir=None amount=- due=2026-12-19
+Kal raat 8 baje party hai, mere ghar pe aa jana
+
+### i06 | hinglish | from=me
+expect: type=Iou dir=YouOwe amount=2000 due=2026-12-21
+Main tujhe 2000 Monday ko transfer kar dunga
+
+### i07 | hinglish | from=Agent
+expect: type=Callback dir=OwedToYou amount=- due=2026-12-20
+Sir main aapko parso call karunga
+
+### i08 | hinglish
+expect: scam=yes
+Aapka bank account block ho jayega, abhi OTP share karo aur KYC update karo: bit.ly/kyc-upd
+
+### i09 | hinglish
+expect: type=Delivery dir=OwedToYou amount=- due=2026-12-19
+Aapka order kal deliver hoga, delivery ke time OTP ready rakhein
+
+### i10 | hinglish | from=Sid
+expect: type=none
+haan theek hai, dekhte hain
+
+### u01 | te
+expect: type=Refund dir=OwedToYou amount=650 due=2026-12-25
+మీ ₹650 రీఫండ్ 5 పని దినాల్లో మీ ఖాతాలో జమ అవుతుంది.
+
+### u02 | te | from=Ravi
+expect: type=Iou dir=OwedToYou amount=400 due=2026-12-20
+ఆదివారం నీ 400 రూపాయలు తిరిగి ఇస్తాను.
+
+### u03 | te | from=Sir
+expect: type=Task dir=YouOwe amount=- due=2026-12-19
+రేపు ఉదయం 10 గంటలకు అసైన్‌మెంట్ సమర్పించాలి.
+
+### u04 | te
+expect: type=Bill dir=YouOwe amount=1230 due=2026-12-24
+మీ విద్యుత్ బిల్లు ₹1,230, చివరి తేదీ 24-12-2026.
+
+### u05 | te
+expect: type=Event dir=None amount=- due=2026-12-27
+పెళ్లి రిసెప్షన్ 27 డిసెంబర్ సాయంత్రం 7 గంటలకు, హైదరాబాద్.
+
+### u06 | te
+expect: scam=yes
+మీ బ్యాంక్ ఖాతా ఈరోజు బ్లాక్ అవుతుంది. వెంటనే KYC అప్‌డేట్ చేయండి: http://kyc-telugu-verify.in
+
+### m01 | ml
+expect: type=Refund dir=OwedToYou amount=1100 due=2026-12-29
+നിങ്ങളുടെ ₹1,100 റീഫണ്ട് 7 പ്രവൃത്തി ദിവസത്തിനുള്ളിൽ അക്കൗണ്ടിൽ എത്തും.
+
+### m02 | ml | from=Anu
+expect: type=Iou dir=OwedToYou amount=250 due=2026-12-20
+ഞായറാഴ്ച നിന്റെ 250 രൂപ തിരികെ തരാം.
+
+### m03 | ml | from=Teacher
+expect: type=Task dir=YouOwe amount=- due=2026-12-19
+നാളെ രാവിലെ 9 മണിക്ക് പ്രോജക്റ്റ് സമർപ്പിക്കണം.
+
+### m04 | ml
+expect: type=Bill dir=YouOwe amount=980 due=2026-12-23
+നിങ്ങളുടെ KSEB ബിൽ ₹980, അവസാന തീയതി 23-12-2026.
+
+### m05 | ml
+expect: type=Event dir=None amount=- due=2026-12-25
+ക്രിസ്മസ് പരിപാടി 25 ഡിസംബർ വൈകുന്നേരം 6 മണിക്ക്, പള്ളി ഹാൾ, കൊച്ചി.
+
+### m06 | ml | from=Joseph
+expect: type=none
+ശരി, പിന്നെ കാണാം.
+
+### k01 | kn
+expect: type=Refund dir=OwedToYou amount=540 due=2026-12-23
+ನಿಮ್ಮ ₹540 ಮರುಪಾವತಿ 3 ಕೆಲಸದ ದಿನಗಳಲ್ಲಿ ನಿಮ್ಮ ಖಾತೆಗೆ ಜಮಾ ಆಗುತ್ತದೆ.
+
+### k02 | kn | from=Manju
+expect: type=Iou dir=OwedToYou amount=600 due=2026-12-20
+ಭಾನುವಾರ ನಿನ್ನ 600 ರೂಪಾಯಿ ವಾಪಸ್ ಕೊಡುತ್ತೇನೆ.
+
+### k03 | kn | from=Sir
+expect: type=Task dir=YouOwe amount=- due=2026-12-19
+ನಾಳೆ ಬೆಳಿಗ್ಗೆ 10 ಗಂಟೆಗೆ ವರದಿ ಕಳುಹಿಸಬೇಕು.
+
+### k04 | kn
+expect: type=Bill dir=YouOwe amount=1340 due=2026-12-22
+ನಿಮ್ಮ BESCOM ಬಿಲ್ ₹1,340, ಕೊನೆಯ ದಿನಾಂಕ 22-12-2026.
+
+### k05 | kn
+expect: type=Event dir=None amount=- due=2026-12-26
+ಮದುವೆ ಆರತಕ್ಷತೆ 26 ಡಿಸೆಂಬರ್ ಸಂಜೆ 7 ಗಂಟೆಗೆ, ಮೈಸೂರು.
+
+### k06 | kn
+expect: scam=yes
+ನಿಮ್ಮ ಬ್ಯಾಂಕ್ ಖಾತೆ ಇಂದು ಬ್ಲಾಕ್ ಆಗುತ್ತದೆ. ತಕ್ಷಣ KYC ಅಪ್ಡೇಟ್ ಮಾಡಿ: http://kyc-kannada.in
+
+### b01 | bn
+expect: type=Refund dir=OwedToYou amount=720 due=2026-12-25
+আপনার ₹720 রিফান্ড 5 কার্যদিবসের মধ্যে অ্যাকাউন্টে জমা হবে।
+
+### b02 | bn | from=Sourav
+expect: type=Iou dir=OwedToYou amount=350 due=2026-12-20
+রবিবার তোর 350 টাকা ফেরত দেব।
+
+### b03 | bn | from=Sir
+expect: type=Task dir=YouOwe amount=- due=2026-12-19
+আগামীকাল সকাল 10টার মধ্যে রিপোর্ট জমা দিতে হবে।
+
+### b04 | bn
+expect: type=Bill dir=YouOwe amount=1050 due=2026-12-24
+আপনার বিদ্যুৎ বিল ₹1,050, শেষ তারিখ 24-12-2026।
+
+### b05 | bn
+expect: type=Event dir=None amount=- due=2026-12-27
+বিয়ের রিসেপশন 27 ডিসেম্বর সন্ধ্যা 7টায়, কলকাতা।
+
+### b06 | bn | from=Riya
+expect: type=none
+ঠিক আছে, পরে কথা হবে।
+
+### f01 | es
+expect: type=Event dir=None amount=- due=2026-12-22
+La reunión es el 22 de diciembre a las 10:00 en la oficina de Madrid.
+
+### f02 | fr | from=Julien
+expect: type=Iou dir=OwedToYou amount=- due=2026-12-20
+Je te rembourse les 40 euros dimanche.
+
+### f03 | de
+expect: type=Delivery dir=OwedToYou amount=- due=2026-12-19
+Ihr Paket wird morgen zwischen 10 und 14 Uhr zugestellt.
+
+### f04 | ar | from=Manager
+expect: type=Task dir=YouOwe amount=- due=2026-12-21
+أرسل التقرير قبل يوم الاثنين
