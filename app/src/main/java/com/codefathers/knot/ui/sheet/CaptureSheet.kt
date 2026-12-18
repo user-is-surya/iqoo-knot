@@ -298,7 +298,7 @@ private fun keepPicture(context: android.content.Context, uri: android.net.Uri?)
 }.getOrNull()
 
 @Composable
-private fun SheetHeader(title: String, sub: String?) {
+internal fun SheetHeader(title: String, sub: String?) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         KnotGlyph(MaterialTheme.colorScheme.primary, Modifier.size(26.dp))
         Spacer(Modifier.width(10.dp))
@@ -712,7 +712,7 @@ private fun refLabel(k: Entity.Kind) = when (k) {
 }
 
 @Composable
-private fun PrimaryButton(text: String, onClick: () -> Unit) {
+internal fun PrimaryButton(text: String, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
@@ -722,7 +722,7 @@ private fun PrimaryButton(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PrivacyLine(text: String) {
+internal fun PrivacyLine(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,

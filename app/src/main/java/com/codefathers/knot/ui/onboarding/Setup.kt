@@ -153,6 +153,15 @@ object Setup {
             action = "Allow",
         ),
         Step(
+            "say", "Say it from the lock screen",
+            "Pull down Quick Settings, even on the lock screen, and tap Say it to Knot. \"I owe Arjun 300 by Sunday\" becomes a knot without unlocking.",
+            if (Build.VERSION.SDK_INT >= 33) "Allow the mic, then tap Add." else "Allow the mic, then Quick Settings → edit (pencil) → drag Say it to Knot in.",
+            { micOn(it) && com.codefathers.knot.capture.voice.SayTileService.isAdded(it) },
+            { null }, // asked in-app
+            optional = true,
+            action = "Set up",
+        ),
+        Step(
             "fill", "Knot Fill for forms",
             "Sign-up forms in any app fill from your Knot profile with one tap. Never passwords, OTPs, card or ID numbers.",
             "Pick Knot as the autofill service, then add your details in Settings → Knot Fill.",
@@ -189,6 +198,23 @@ object Setup {
         }
     }
 
+    fun micOn(c: Context) = ContextCompat.checkSelfPermission(c, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
+    /** Android 13+: "Add Say it to Knot to Quick Settings?" */
+    @androidx.annotation.RequiresApi(33)
+    fun askForSayTile(c: Context) {
+        val sbm = c.getSystemService(android.app.StatusBarManager::class.java) ?: return
+        sbm.requestAddTileService(
+            ComponentName(c, com.codefathers.knot.capture.voice.SayTileService::class.java), "Say it to Knot",
+            android.graphics.drawable.Icon.createWithResource(c, com.codefathers.knot.R.drawable.ic_knot),
+            c.mainExecutor,
+        ) { result ->
+            if (result == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
+                result == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
+            ) com.codefathers.knot.capture.voice.SayTileService.markAdded(c, true)
+        }
+    }
+
     fun allRequiredDone(c: Context) = steps().filter { !it.optional }.all { it.done(c) != false }
 }
 
@@ -200,6 +226,9 @@ fun SetupScreen(onDone: () -> Unit) {
     // re-check every second: the user comes back from Settings and the tick should already be there
     val state by produceState(steps.map { it.done(context) }) { while (true) { value = steps.map { it.done(context) }; delay(1000) } }
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok && Build.VERSION.SDK_INT >= 33) Setup.askForSayTile(context)
+    }
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -220,6 +249,10 @@ fun SetupScreen(onDone: () -> Unit) {
                 StepCard(i + 1, s, state[i]) {
                     if (s.key == "notify" && Build.VERSION.SDK_INT >= 33) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else if (s.key == "tile" && Build.VERSION.SDK_INT >= 33) Setup.askForTile(context)
+                    else if (s.key == "say") {
+                        if (!Setup.micOn(context)) askMic.launch(Manifest.permission.RECORD_AUDIO)
+                        else if (Build.VERSION.SDK_INT >= 33) Setup.askForSayTile(context)
+                    }
                     else s.open(context)?.let { intent ->
                         runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                             .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }

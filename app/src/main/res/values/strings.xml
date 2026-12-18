@@ -6,4 +6,5 @@
     <string name="reader_label">Knot screen reading</string>
     <string name="reader_summary">Reads the app on screen only when you hold the side key.</string>
     <string name="reader_description">When you hold the side key, Knot reads the text of the app you are looking at so it can find dates, amounts and promises. It reads nothing at any other time, never reads password fields, and nothing leaves your phone.</string>
+    <string name="shortcut_say">Say it to Knot</string>
 </resources>

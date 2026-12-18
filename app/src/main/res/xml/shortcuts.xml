@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="say"
+        android:enabled="true"
+        android:icon="@drawable/ic_knot"
+        android:shortcutShortLabel="@string/shortcut_say"
+        android:shortcutLongLabel="@string/shortcut_say">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.codefathers.knot"
+            android:targetClass="com.codefathers.knot.capture.voice.SayActivity" />
+    </shortcut>
+</shortcuts>
