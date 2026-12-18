@@ -147,6 +147,10 @@ private fun Header(owed: List<Knot>, owe: List<Knot>, onSettings: () -> Unit) {
             Spacer(Modifier.width(10.dp))
             KnotGlyph(MaterialTheme.colorScheme.primary, Modifier.size(30.dp))
             Spacer(Modifier.weight(1f))
+            val context = androidx.compose.ui.platform.LocalContext.current
+            TextButton(onClick = {
+                context.startActivity(android.content.Intent(context, com.codefathers.knot.capture.camera.CameraActivity::class.java))
+            }) { Text("Scan") }
             TextButton(onClick = onSettings) { Text("Settings") }
         }
         val owedMoney = owed.mapNotNull { it.amountPaise }.sum()

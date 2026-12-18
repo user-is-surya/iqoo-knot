@@ -8,6 +8,8 @@ lifecycle = "2.11.1"
 junit = "4.13.2"
 litertlm = "0.20.1"
 mlkitText = "16.0.1"
+camerax = "1.7.0"
+mlkitBarcode = "17.3.0"
 room = "2.8.5"
 sqlite = "2.7.1"
 ksp = "2.3.16"
@@ -28,6 +30,10 @@ androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
 junit = { module = "junit:junit", version.ref = "junit" }
 mlkit-text-latin = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitText" }
 mlkit-text-devanagari = { module = "com.google.mlkit:text-recognition-devanagari", version.ref = "mlkitText" }
+mlkit-barcode = { module = "com.google.mlkit:barcode-scanning", version.ref = "mlkitBarcode" }
+camerax-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+camerax-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+camerax-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 litertlm-android = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertlm" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }

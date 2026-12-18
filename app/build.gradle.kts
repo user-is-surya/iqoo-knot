@@ -63,6 +63,10 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.mlkit.text.devanagari)
+    implementation(libs.mlkit.barcode)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
 
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
