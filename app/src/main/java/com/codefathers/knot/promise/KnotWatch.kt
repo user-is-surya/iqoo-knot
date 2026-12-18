@@ -30,5 +30,6 @@ object KnotWatch {
     }
 
     fun changed(context: Context) {
-        runCatching { TodayWidget.refresh(context) }.onFailure { Log.w("Knot.Watch", "widget: ${it.javaClass.simpleName}") }    }
+        runCatching { TodayWidget.refresh(context) }.onFailure { Log.w("Knot.Watch", "widget: ${it.javaClass.simpleName}") }
+        runCatching { com.codefathers.knot.act.place.RightPlace.retarget(context) }.onFailure { Log.w("Knot.Watch", "right place: ${it.javaClass.simpleName}") }    }
 }
