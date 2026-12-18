@@ -52,6 +52,10 @@ object ModelDownload {
     val E4B_GPU = ModelFile("gemma-4-E4B-it-gpu.litertlm", "gemma-4-E4B-it-litert-lm", "b36a48015f01",
         3_357_796_980, "06ae3ca30bb4d7f98b4a34444cf67d31ce822d71af91de7ad5b3f808d4508e2a")
 
+    // Gemma for Qualcomm NPUs, compiled on the phone for its chip; fetched only when the user picks the NPU
+    val GEMMA_NPU = ModelFile("gemma-4-E2B-it_NPU_Uncompiled.litertlm", "gemma-4-E2B-it-litert-lm", "c6a1202a829d",
+        2_614_578_293, "b4f86de05f54bda24e8633ef20375b81b3fcc5dace7c6ac9f4269644267ca4aa")
+
     // EmbeddingGemma 2 text 270M, for Ask Knot's search by meaning (~165 MB, 100+ languages)
     private const val EMBED_REPO = "embeddinggemma-2-text-270m-litert-lm"
     private const val EMBED_REV = "9be6e8b90982"
@@ -82,7 +86,7 @@ object ModelDownload {
 
     /** A wanted file is there when a file of that name and exact size is in a model folder. */
     fun missing(context: Context, profile: DeviceProfile = DeviceProfile.of(context)): List<ModelFile> =
-        wanted(profile).filter { f -> Gemma.modelDirs(context).none { File(it, f.name).let { x -> x.isFile && x.length() == f.bytes } } }
+        (wanted(profile) + listOfNotNull(GEMMA_NPU.takeIf { profile.hasQualcommNpuRuntime && ModelChoice.read(context).proc == "npu" })).filter { f -> Gemma.modelDirs(context).none { File(it, f.name).let { x -> x.isFile && x.length() == f.bytes } } }
 
     fun totalBytes(files: List<ModelFile>) = files.sumOf { it.bytes }
 

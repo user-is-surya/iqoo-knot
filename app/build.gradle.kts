@@ -41,6 +41,18 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Qualcomm NPU (iQOO 16 and other Snapdragon flagships): only the newest Hexagon generations
+    // (V79 = 8 Elite, V81 = 8 Elite Gen 5, V85 = next), so the APK doesn't carry every chip's code.
+    // Extracted on install: the NPU runtime finds its parts in nativeLibraryDir.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            excludes += listOf(
+                "**/libQnnDsp*.so", "**/libQnnGpu.so",
+                "**/libQnnHtpV68*.so", "**/libQnnHtpV69*.so", "**/libQnnHtpV73*.so", "**/libQnnHtpV75*.so",
+            )
+        }
+    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -59,6 +71,8 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     implementation(libs.litertlm.android)
+    implementation(libs.litert.npu.qualcomm)
+    implementation(libs.qnn.runtime)
     implementation(libs.mlkit.text.latin)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime.ktx)

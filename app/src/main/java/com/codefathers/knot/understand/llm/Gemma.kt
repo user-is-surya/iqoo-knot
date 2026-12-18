@@ -122,6 +122,8 @@ object Gemma {
                 dirs.flatMap { it.listFiles()?.toList().orEmpty() }
                     .filter { it.name.endsWith(".litertlm") && it.name.startsWith("gemma", true) && it.name.contains("_qualcomm_${profile.socModel}", true) && it.length() > 100_000_000 }
                     .forEach { add(ModelSpec(it, Proc.NPU)) }
+                // Google's generic NPU build: compiled for this chip on the phone the first time (slow once, then cached)
+                find(ModelDownload.GEMMA_NPU.name)?.let { add(ModelSpec(it, Proc.NPU)) }
             }
             find("gemma-4-E4B-it-gpu.litertlm")?.let { add(ModelSpec(it, Proc.GPU)) }
             find("gemma-4-E2B-it-gpu.litertlm")?.let { add(ModelSpec(it, Proc.GPU)) }
@@ -134,7 +136,9 @@ object Gemma {
     fun candidates(context: Context): List<ModelSpec> {
         val profile = DeviceProfile.of(context)
         val choice = ModelChoice.read(context)
-        return ModelSpec.order(installed(context, profile), profile.tier, ModelSpec.wantBig(profile.plan, choice), choice)
+        // the on-phone NPU compile is only tried when the user picked the NPU in Settings
+        val all = installed(context, profile).filter { it.file.name != ModelDownload.GEMMA_NPU.name || choice.proc == "npu" }
+        return ModelSpec.order(all, profile.tier, ModelSpec.wantBig(profile.plan, choice), choice)
     }
 
     fun available(context: Context) = candidates(context).isNotEmpty()
@@ -444,7 +448,7 @@ object Gemma {
                         audioBackend = if (!media) null else Backend.CPU(),
                         maxNumImages = if (media) 1 else null,
                         maxNumTokens = plan.maxTokens,
-                        cacheDir = context.cacheDir.absolutePath,
+                        cacheDir = (if (spec.proc == Proc.NPU) File(context.filesDir, "npu-cache").apply { mkdirs() } else context.cacheDir).absolutePath,
                         speculativeDecodingConfig = if (speculative) SpeculativeDecodingConfig(SpeculativeDecodingMode.ON) else null,
                     ),
                 )

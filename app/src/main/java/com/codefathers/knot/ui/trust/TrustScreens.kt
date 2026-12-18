@@ -195,7 +195,12 @@ fun LabScreen(onBack: () -> Unit) {
                 Text("Auto picks from memory, chip and heat. E4B reads better, E2B is lighter.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 ChoiceRow(listOf("auto" to "Auto", "e4b" to "E4B", "e2b" to "E2B"), choice.model) { ModelChoice.setModel(context, it); choiceTick++ }
-                ChoiceRow(listOf("auto" to "Auto", "npu" to "NPU", "gpu" to "GPU", "cpu" to "CPU"), choice.proc) { ModelChoice.setProc(context, it); choiceTick++ }
+                ChoiceRow(listOf("auto" to "Auto", "npu" to "NPU", "gpu" to "GPU", "cpu" to "CPU"), choice.proc) { ModelChoice.setProc(context, it); choiceTick++; if (it == "npu") ModelDownload.start(context) }
+                if (choice.proc == "npu") Text(
+                    if (profile.hasQualcommNpuRuntime) "NPU: Gemma is fetched once more in a form this Snapdragon can compile (2.6 GB on Wi-Fi), then built for this chip the first time it runs (a few minutes, once). Until then Knot uses the GPU."
+                    else "This phone's chip has no NPU route in Knot yet, so Gemma runs on the GPU.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 if (choice.bigTooSlow && choice.model == ModelChoice.AUTO) Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Auto moved to E2B because E4B was slow here.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                     TextButton(onClick = { ModelChoice.markBigTooSlow(context, false); choiceTick++ }) { Text("Try E4B again") }
