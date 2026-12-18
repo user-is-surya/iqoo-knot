@@ -195,6 +195,16 @@
             android:theme="@style/Theme.Knot" />
 
         <!-- WorkManager's foreground service, for the one-time model download -->
+        <!-- "Knot noticed a promise": off until the user allows it and picks apps -->
+        <service
+            android:name=".capture.spot.KnotNotificationListener"
+            android:exported="true"
+            android:label="Knot noticed a promise"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
         <!-- Knot Fill: fills forms from your profile; never passwords, OTPs, card or ID numbers -->
         <service
             android:name=".act.fill.KnotFillService"

@@ -58,7 +58,7 @@ abstract class ProcessTextActivity : ComponentActivity() {
         val text = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString().orEmpty()
         val readOnly = intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false)
         // callingPackage is set because the menu starts us for a result; referrer is the backup
-        val pkg = callingPackage ?: referrer?.host
+        val pkg = callingPackage ?: intent.getStringExtra(EXTRA_SOURCE) ?: referrer?.host
         return Capture(
             mode = mode,
             text = text,
@@ -77,6 +77,8 @@ abstract class ProcessTextActivity : ComponentActivity() {
 
     companion object {
         const val TAG = "Knot.Capture"
+        /** The app a message came from, when Knot opens the sheet itself (a noticed promise). */
+        const val EXTRA_SOURCE = "knot.source_pkg"
     }
 }
 

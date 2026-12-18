@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
                     "privacy" -> com.codefathers.knot.ui.trust.PrivacyScreen(onBack = { screen.value = "settings" })
                     "lab" -> com.codefathers.knot.ui.trust.LabScreen(onBack = { screen.value = "settings" })
                     "fill" -> com.codefathers.knot.ui.settings.FillScreen(onBack = { screen.value = "settings" })
+                    "spot" -> com.codefathers.knot.ui.settings.SpotAppsScreen(onBack = { screen.value = "settings" })
                     "activity" -> com.codefathers.knot.ui.trust.ActivityScreen(onBack = { screen.value = "settings" }, onOpenKnot = { id -> openId.value = id; screen.value = "ledger" })
                     "ask" -> AskScreen(onBack = { screen.value = "ledger" }, onOpenKnot = { id -> openId.value = id; screen.value = "ledger" })
                     else -> LedgerScreen(

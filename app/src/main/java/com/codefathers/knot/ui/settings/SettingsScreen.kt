@@ -105,6 +105,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, onFeatureN
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(f.title, style = MaterialTheme.typography.titleMedium)
                             Text(f.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (f == Feature.PromiseSpotter && enabled) TextButton(onClick = { onOpen("spot") }) { Text("Pick apps") }
                         }
                         Spacer(Modifier.width(12.dp))
                         Switch(
@@ -120,6 +121,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, onFeatureN
                                 if (want && f == Feature.UntieSms &&
                                     androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECEIVE_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED
                                 ) askSms.launch(android.Manifest.permission.RECEIVE_SMS)
+                                if (want && f == Feature.PromiseSpotter) onOpen("spot")
                                 if (want) onFeatureNeedsSetup(f)
                             },
                             colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary),

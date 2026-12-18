@@ -24,6 +24,7 @@ enum class Feature(val key: String, val title: String, val blurb: String, val de
     SplitIt("split_it", "Split it", "\"Split 4 ways\" becomes an IOU for each friend, with a nudge ready to send.", true),
     PromiseRecord("promise_record", "Promise record", "Remembers who keeps their word: \"Flipkart refunds on time 4 of 5\".", true),
     UntieSms("untie_sms", "Untie from SMS", "When a credit SMS matches money you're owed, Knot unties it and tells you. Bank SMS are only checked for the amount, never saved.", false),
+    PromiseSpotter("spotter", "Knot noticed a promise", "Spots promises in notifications from apps you pick and asks \"Tie it?\". Nothing is saved unless you tap. Banking apps are only checked for money coming back.", false),
     ScreenshotSweeper("sweeper", "Screenshot sweeper", "Reads new screenshots on the phone and ties the tickets and bills in them. Once a ticket's day has passed, offers to clear it.", false),
     ;
 
