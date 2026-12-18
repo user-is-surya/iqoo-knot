@@ -4,6 +4,8 @@
 
     <!-- lets us show "From WhatsApp" instead of a package name -->
     <queries>
+        <!-- Demo Shop, where Knot Agent shows its two scripted jobs -->
+        <package android:name="com.codefathers.knotdemo" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

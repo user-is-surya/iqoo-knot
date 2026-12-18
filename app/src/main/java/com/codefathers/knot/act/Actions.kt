@@ -39,6 +39,9 @@ data class ActionInput(
     val sourcePackage: String?,
     val sourceLabel: String?,
     val text: String,
+    /** When it was tied (null for a card not saved yet). */
+    val savedAt: Long? = null,
+    val knotId: Long? = null,
 ) {
     fun ref(kind: Entity.Kind) = refs.firstOrNull { it.first == kind.name }?.second
 
@@ -51,6 +54,7 @@ data class ActionInput(
         fun of(k: Knot) = ActionInput(
             k.type, k.direction, k.title, k.dueAt?.let(::localOf), k.dueHasTime, k.place,
             k.refList, k.amountPaise, k.counterparty, k.sourcePackage, k.sourceLabel, k.sourceText,
+            savedAt = k.createdAt, knotId = k.id,
         )
     }
 }
@@ -63,8 +67,11 @@ data class KnotAction(
     val id: String, val label: String, val intent: Intent, val chooser: String? = null,
     /** Put this on the clipboard first (marked sensitive), e.g. a Wi-Fi password on older phones. */
     val copy: String? = null,
+    /** Knot Agent does this one step by step in the other app, stopping before the final button. */
+    val agent: com.codefathers.knot.act.agent.AgentScript? = null,
 ) {
     fun run(ctx: Context, knotId: Long? = null, title: String? = null) {
+        agent?.let { com.codefathers.knot.act.agent.KnotAgent.start(ctx, it.copy(knotId = it.knotId ?: knotId)); return }
         copy?.let { Actions.copySensitive(ctx, it) }
         if (Actions.launch(ctx, if (chooser != null) Intent.createChooser(intent, chooser) else intent, id)) {
             com.codefathers.knot.lab.Lab.logAsync("action", knotId, title, label)
@@ -122,6 +129,11 @@ object Actions {
         }
 
         a.ref(Entity.Kind.WifiName)?.let { ssid -> add(wifi(ssid, a.ref(Entity.Kind.WifiPassword))) }
+
+        // Knot Agent: a refund that's owed to you can be chased in the shop's own help form
+        a.ref(Entity.Kind.OrderId)?.takeIf { a.type == CardType.Refund && a.direction == Direction.OwedToYou }?.let { order ->
+            add(refundAgent(a, order))
+        }
 
         a.ref(Entity.Kind.Phone)?.let { phone ->
             add(KnotAction("call", "Call", Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone.filter { it.isDigit() || it == '+' }))))
@@ -202,6 +214,20 @@ object Actions {
 
     private fun canRun(ctx: Context, i: Intent): Boolean =
         i.action == Intent.ACTION_SEND || ctx.packageManager.queryIntentActivities(i, 0).isNotEmpty()
+
+    private val DAY = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM uuuu", java.util.Locale.ENGLISH)
+
+    fun refundAgent(a: ActionInput, order: String): KnotAction {
+        val initiated = java.time.Instant.ofEpochMilli(a.savedAt ?: System.currentTimeMillis()).atZone(ZoneId.systemDefault()).toLocalDate()
+        val script = com.codefathers.knot.act.agent.Scripts.refundRequest(
+            a.knotId, order,
+            a.amountPaise?.let { (it / 100).toString() },
+            initiated.format(DAY),
+            a.due?.toLocalDate()?.format(DAY),
+        )
+        val open = script.steps.first() as com.codefathers.knot.act.agent.Step.Open
+        return KnotAction("agent_refund", "Raise a request in Demo Shop", Intent().setClassName(open.pkg, open.cls), agent = script)
+    }
 
     fun launch(ctx: Context, i: Intent, what: String): Boolean {
         return try {

@@ -10,7 +10,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".SignUpActivity" android:exported="false" android:label="Create account" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".SignUpActivity" android:exported="true" android:label="Create account" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".HelpActivity" android:exported="true" android:label="Help" android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

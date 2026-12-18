@@ -118,6 +118,22 @@ fun FillScreen(onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                 ) { Text(if (savedNote) "Saved" else "Save") }
             }
+            if (shopInstalled(context)) item {
+                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Watch Knot Agent do it", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Knot Agent opens Demo Shop's sign-up form and fills it step by step with Stop and Take over on screen. It leaves the password, \"I agree\" and Create account to you.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(
+                            onClick = { com.codefathers.knot.act.agent.KnotAgent.start(context, signUpScript(ProfileStore.load(context))) },
+                            enabled = !saved.isEmpty || !p.isEmpty,
+                            modifier = Modifier.padding(top = 8.dp),
+                        ) { Text("Fill Demo Shop sign-up") }
+                    }
+                }
+            }
             item {
                 Text("Never filled", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp))
                 Text(
@@ -141,3 +157,15 @@ private fun Field(label: String, value: String, keyboard: KeyboardType = Keyboar
         modifier = Modifier.fillMaxWidth(),
     )
 }
+
+private fun shopInstalled(context: Context) =
+    runCatching { context.packageManager.getPackageInfo(com.codefathers.knot.act.agent.Scripts.SHOP, 0); true }.getOrDefault(false)
+
+/** Demo Shop's sign-up labels, filled from the Knot Fill profile (empty ones are skipped). */
+private fun signUpScript(p: Profile) = com.codefathers.knot.act.agent.Scripts.signUp(
+    listOf(
+        "Full name" to p.name, "Email" to p.email, "Mobile number (10 digits)" to Profile.tenDigits(p.phone),
+        "Date of birth (dd/mm/yyyy)" to p.dob, "College" to p.college, "Register number" to p.roll,
+        "Address" to p.address, "City" to p.city, "PIN code" to p.pincode,
+    ).filter { it.second.isNotBlank() },
+)
