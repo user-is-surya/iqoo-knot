@@ -734,7 +734,7 @@ private fun PrivacyLine(text: String) {
 /** Shown while a shared picture or PDF is being read. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PictureWaitSheet(failed: Boolean, onClose: () -> Unit) {
+fun PictureWaitSheet(failed: Boolean, onClose: () -> Unit, voice: Boolean = false) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onClose,
@@ -746,9 +746,12 @@ fun PictureWaitSheet(failed: Boolean, onClose: () -> Unit) {
             Modifier.fillMaxWidth().padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            SheetHeader(if (failed) "Couldn't read this" else "Reading the picture", null)
+            SheetHeader(if (failed) (if (voice) "Couldn't hear this" else "Couldn't read this") else if (voice) "Listening to the voice note" else "Reading the picture", null)
             if (failed) {
-                Text("No text found in it. Try a sharper photo, or select the text instead.", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    if (voice) "Knot couldn't make out the words, or Gemma isn't on this phone yet." else "No text found in it. Try a sharper photo, or select the text instead.",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
                 PrimaryButton("Close", onClose)
             } else {
                 LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary)

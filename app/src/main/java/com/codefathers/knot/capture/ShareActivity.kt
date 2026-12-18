@@ -20,6 +20,9 @@ import com.codefathers.knot.ui.theme.KnotTheme
 import com.codefathers.knot.understand.llm.Gemma
 import com.codefathers.knot.understand.ocr.PictureReader
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.codefathers.knot.understand.audio.VoiceNote
 
 /**
  * "Share to Knot" and "Open with Knot": text, links, photos, screenshots and PDFs. Pictures are
@@ -48,7 +51,18 @@ class ShareActivity : ComponentActivity() {
             capture = Capture(CaptureMode.Remember, text, true, pkg, label, now)
         } else {
             Log.i(ProcessTextActivity.TAG, "mode=Share from=$pkg files=${uris.size} type=${intent.type}")
-            lifecycleScope.launch {
+            if (intent.type?.startsWith("audio/") == true) lifecycleScope.launch {
+                // a voice note: decoded here, written down by Gemma, then read like any message
+                val heard = withContext(Dispatchers.Default) {
+                    VoiceNote.decode(this@ShareActivity, uris.first())?.let { Gemma.hear(this@ShareActivity, it.clips) }
+                }
+                Log.i(ProcessTextActivity.TAG, "voice note heard=${heard?.length}")
+                if (heard.isNullOrBlank()) { failed = true; return@launch }
+                capture = Capture(
+                    CaptureMode.Remember, heard, true, pkg,
+                    listOfNotNull(label, "voice note").joinToString(" · "), now,
+                )
+            } else lifecycleScope.launch {
                 val p = PictureReader.read(this@ShareActivity, uris, intent.type)
                 if (p == null || p.text.isBlank()) { failed = true; return@launch }
                 val isPdf = p.how.startsWith("pdf")
@@ -69,7 +83,7 @@ class ShareActivity : ComponentActivity() {
             KnotTheme {
                 val c = capture
                 if (c != null) CaptureSheet(capture = c, onClose = { finish() })
-                else PictureWaitSheet(failed = failed, onClose = { finish() })
+                else PictureWaitSheet(failed = failed, onClose = { finish() }, voice = intent.type?.startsWith("audio/") == true)
             }
         }
     }

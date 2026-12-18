@@ -63,13 +63,13 @@ data class DeviceProfile(
         fun planFor(tier: Tier, hot: Boolean, warm: Boolean): LlmPlan {
             val base = when (tier) {
                 // E4B GPU decodes ~22 tok/s on 8 Elite class phones, ~46 with multi-token prediction.
-                Tier.FLAGSHIP -> LlmPlan(useBig = true, maxTokens = 4096, inputChars = 9000, keepWarmMs = 10 * 60_000L, speculative = true)
+                Tier.FLAGSHIP -> LlmPlan(useBig = true, maxTokens = 4096, inputChars = 9000, keepWarmMs = 10 * 60_000L, speculative = true, alwaysMedia = true)
                 // On the M35 multi-token prediction gave no gain (Spike 3), so it stays off.
                 Tier.MID -> LlmPlan(useBig = false, maxTokens = 3072, inputChars = 5000, keepWarmMs = 5 * 60_000L, speculative = false)
                 Tier.LOW -> LlmPlan(useBig = false, maxTokens = 2048, inputChars = 2400, keepWarmMs = 2 * 60_000L, speculative = false)
             }
             return when {
-                hot -> base.copy(useBig = false, keepWarmMs = 30_000L)
+                hot -> base.copy(useBig = false, keepWarmMs = 30_000L, alwaysMedia = false)
                 warm -> base.copy(keepWarmMs = minOf(base.keepWarmMs, 2 * 60_000L))
                 else -> base
             }
@@ -104,4 +104,6 @@ data class LlmPlan(
     val keepWarmMs: Long,
     /** Multi-token prediction on the GPU. */
     val speculative: Boolean,
+    /** Load the picture and audio parts with the model every time (plenty of memory), so a photo or voice note never waits for a reload. */
+    val alwaysMedia: Boolean = false,
 )

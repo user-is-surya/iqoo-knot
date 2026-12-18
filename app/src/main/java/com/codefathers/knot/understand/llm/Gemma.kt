@@ -101,6 +101,7 @@ object Gemma {
     private var engine: Engine? = null
     private var base: Conversation? = null
     private var loaded: ModelSpec? = null
+    /** The loaded engine can see pictures and hear audio. */
     private var withVision = false
     private var releaseJob: Job? = null
     private var keepWarmMs = 5 * 60_000L
@@ -243,6 +244,43 @@ object Gemma {
         )
     }.getOrNull()
 
+    private const val HEAR_SYSTEM = "You write down speech exactly as spoken, in its own language and script: Tamil in Tamil script, " +
+        "Hindi in Devanagari, English in English, and mixed speech mixed the same way. Write only the words, nothing else."
+
+    /**
+     * Writes down what a voice note says, clip by clip (each at most 30 s, 16 kHz mono WAV).
+     * The text then goes through the normal reading, so every date and amount is still checked
+     * against what was said. Returns null when there's no model or it can't hear this one.
+     */
+    suspend fun hear(context: Context, clips: List<ByteArray>): String? = withContext(Dispatchers.Default) {
+        val app = context.applicationContext
+        lock.withLock {
+            val t0 = SystemClock.elapsedRealtime()
+            val spec = ensureLoaded(app, vision = true) ?: return@withLock null
+            try {
+                val parts = clips.map { clip ->
+                    engine!!.createConversation(
+                        ConversationConfig(
+                            systemInstruction = Contents.of(HEAR_SYSTEM),
+                            samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
+                            maxOutputToken = 500,
+                        ),
+                    ).use { c -> c.sendMessage(Message.user(Contents.of(Content.AudioBytes(clip), Content.Text("Write down what is said.")))).toString().trim() }
+                }
+                val out = parts.filter { it.isNotBlank() }.joinToString(" ")
+                Log.i(TAG, "hear model=${spec.label} clips=${clips.size} ms=${SystemClock.elapsedRealtime() - t0} chars=${out.length}")
+                com.codefathers.knot.lab.Lab.record(app, "hear", spec.label, SystemClock.elapsedRealtime() - t0, outChars = out.length)
+                com.codefathers.knot.lab.DebugTrace.write(app, "hear", out)
+                out.ifBlank { null }
+            } catch (t: Throwable) {
+                Log.w(TAG, "hear failed on ${spec.label}: ${t.javaClass.simpleName}: ${t.message?.take(120)}")
+                null
+            } finally {
+                scheduleRelease()
+            }
+        }
+    }
+
     private const val SEE_SYSTEM = "You copy text from pictures exactly as written, in its own script and language. " +
         "Keep the line order. Mark chat bubbles on the right with \"me:\". Write only the text, nothing else."
 
@@ -321,6 +359,7 @@ object Gemma {
         val profile = DeviceProfile.of(context)
         val plan = profile.plan
         keepWarmMs = plan.keepWarmMs
+        val media = vision || plan.alwaysMedia
         loaded?.let {
             // a hot phone steps down from E4B before the next read
             if (it.big && profile.hot) { Log.i(TAG, "phone is hot (${profile.thermal}), dropping ${it.label}"); release() }
@@ -336,8 +375,10 @@ object Gemma {
                         modelPath = spec.file.absolutePath,
                         backend = backendFor(spec.proc, profile),
                         // pictures go to the GPU unless the text model is on the CPU
-                        visionBackend = if (!vision) null else if (spec.proc == Proc.CPU) Backend.CPU() else Backend.GPU(),
-                        maxNumImages = if (vision) 1 else null,
+                        visionBackend = if (!media) null else if (spec.proc == Proc.CPU) Backend.CPU() else Backend.GPU(),
+                        // audio runs on the CPU (as in Google's own examples): short clips, little to gain on the GPU
+                        audioBackend = if (!media) null else Backend.CPU(),
+                        maxNumImages = if (media) 1 else null,
                         maxNumTokens = plan.maxTokens,
                         cacheDir = context.cacheDir.absolutePath,
                         speculativeDecodingConfig = if (speculative) SpeculativeDecodingConfig(SpeculativeDecodingMode.ON) else null,
@@ -355,9 +396,9 @@ object Gemma {
                         ),
                     )
                 } catch (t: Throwable) { runCatching { e.close() }; throw t }
-                engine = e; base = conv; loaded = spec; withVision = vision
-                Log.i(TAG, "load model=${spec.label} vision=$vision mtp=$speculative tokens=${plan.maxTokens} ms=${SystemClock.elapsedRealtime() - t0} on ${profile.describe()}")
-                com.codefathers.knot.lab.Lab.record(context, if (vision) "load_vision" else "load", spec.label, SystemClock.elapsedRealtime() - t0)
+                engine = e; base = conv; loaded = spec; withVision = media
+                Log.i(TAG, "load model=${spec.label} media=$media mtp=$speculative tokens=${plan.maxTokens} ms=${SystemClock.elapsedRealtime() - t0} on ${profile.describe()}")
+                com.codefathers.knot.lab.Lab.record(context, if (media) "load_vision" else "load", spec.label, SystemClock.elapsedRealtime() - t0)
                 return spec
             } catch (t: Throwable) {
                 Log.w(TAG, "load failed model=${spec.label} mtp=$speculative: ${t.javaClass.simpleName}: ${t.message?.take(120)}")
