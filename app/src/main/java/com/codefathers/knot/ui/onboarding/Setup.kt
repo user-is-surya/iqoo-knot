@@ -191,7 +191,6 @@ fun SetupScreen(onDone: () -> Unit) {
     // re-check every second: the user comes back from Settings and the tick should already be there
     val state by produceState(steps.map { it.done(context) }) { while (true) { value = steps.map { it.done(context) }; delay(1000) } }
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    val model = Gemma.candidates(context).firstOrNull()
 
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -218,18 +217,7 @@ fun SetupScreen(onDone: () -> Unit) {
                     }
                 }
             }
-            item {
-                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(if (model != null) "Gemma is on this phone" else "No model yet", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            model?.let { "${it.label}, ${it.file.length() / 1_000_000} MB. Knot understands messages with it, offline." }
-                                ?: "Knot works with its built-in rules for now. Add the Gemma model for full understanding.",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
+            item { ModelCard() }
             item {
                 val ready = steps.indices.filter { !steps[it].optional }.all { state[it] != false }
                 Button(

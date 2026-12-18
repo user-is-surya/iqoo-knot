@@ -56,6 +56,7 @@ import com.codefathers.knot.understand.Transcript
 import com.codefathers.knot.understand.llm.DeviceProfile
 import com.codefathers.knot.understand.llm.Gemma
 import com.codefathers.knot.understand.llm.ModelChoice
+import com.codefathers.knot.understand.llm.ModelDownload
 import com.codefathers.knot.understand.llm.ReadEvent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -110,8 +111,13 @@ fun PrivacyScreen(onBack: () -> Unit) {
         }.getOrNull().orEmpty()
         android.Manifest.permission.INTERNET !in perms
     }
-    // bytes this app sent since the phone started; Android counts them, not us
-    val sent by produceState(TrafficStats.getUidTxBytes(uid)) { while (true) { value = TrafficStats.getUidTxBytes(uid); delay(1000) } }
+    val modelReady = remember { ModelDownload.missing(context).isEmpty() }
+    // bytes this app sent, counted by Android, not us: since the model download finished (same boot), else since the phone started
+    val baseline = remember { ModelDownload.txAfterDownload(context) }
+    val sinceDownload = baseline != null && TrafficStats.getUidTxBytes(uid) >= baseline
+    val sent by produceState(TrafficStats.getUidTxBytes(uid) - (if (sinceDownload) baseline!! else 0L)) {
+        while (true) { value = TrafficStats.getUidTxBytes(uid) - (if (sinceDownload) baseline!! else 0L); delay(1000) }
+    }
     val airplane by produceState(false) {
         while (true) { value = Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1; delay(1500) }
     }
@@ -123,7 +129,7 @@ fun PrivacyScreen(onBack: () -> Unit) {
             Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(if (sent < 0) "Not reported" else "%,d bytes".format(shown), color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-                    Text("sent by Knot since this phone started", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
+                    Text(if (sinceDownload) "sent by Knot since Gemma finished downloading" else "sent by Knot since this phone started", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
                     Text("Counted live by Android for Knot's app ID ($uid).", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
                     if (airplane) {
                         Spacer(Modifier.padding(top = 6.dp))
@@ -135,12 +141,14 @@ fun PrivacyScreen(onBack: () -> Unit) {
             }
         }
         item {
-            Fact(noInternet, if (noInternet) "Knot can't go online" else "Knot has internet access",
-                if (noInternet) "Knot never asks Android for internet access, so Android itself blocks it from sending anything. There is no server." else "This build asks for internet access. Only the model download uses it.")
+            Fact(noInternet || modelReady, if (noInternet) "Knot can't go online" else "Internet only to get Gemma, once",
+                if (noInternet) "Knot never asks Android for internet access, so Android itself blocks it from sending anything. There is no server."
+                else if (modelReady) "Knot used the internet once, to download Gemma from Hugging Face. There is no server and no account. Your messages never leave this phone."
+                else "Knot is downloading Gemma (the only thing it uses the internet for). Your messages never leave this phone.")
         }
         item {
             Fact(model != null, "Understanding runs on this phone",
-                model?.let { "Gemma (${it.label}, ${it.file.length() / 1_000_000} MB) reads your messages here, on the ${if (it.gpu) "GPU" else "CPU"}." } ?: "No model on this phone yet: Knot uses its built-in rules.")
+                model?.let { "Gemma (${it.label}, ${it.file.length() / 1_000_000} MB) reads your messages here, on the ${it.proc.name}." } ?: "No model on this phone yet: Knot uses its built-in rules.")
         }
         item { Fact(true, "Your knots are encrypted", "Stored with SQLCipher. The key is locked in the Android Keystore and never leaves it.") }
         item { Fact(true, "It reads only when you ask", "The screen is read only when you hold the side key, select text or share. Password fields are never read.") }

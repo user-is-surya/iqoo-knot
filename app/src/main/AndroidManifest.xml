@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- lets us show "From WhatsApp" instead of a package name -->
     <queries>
@@ -34,6 +35,10 @@
         </intent>
     </queries>
 
+    <!-- Internet is used for one thing: downloading Gemma the first time. Nothing else goes online. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- brings the sheet back after it steps aside to vote in a poll -->
     <uses-permission android:name="android.permission.REORDER_TASKS" />
@@ -172,6 +177,12 @@
             android:taskAffinity="com.codefathers.knot.assist"
             android:exported="false"
             android:theme="@style/Theme.Knot.Sheet" />
+
+        <!-- WorkManager's foreground service, for the one-time model download -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
 
         <!-- Quick Settings tile: Knot this screen (for phones whose side key can't open Knot) -->
         <service
