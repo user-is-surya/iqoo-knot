@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -47,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.codefathers.knot.capture.KnotTileService
 import com.codefathers.knot.capture.assist.KnotReaderService
 import com.codefathers.knot.ui.theme.KnotColors
 import com.codefathers.knot.understand.llm.Gemma
@@ -62,10 +64,17 @@ data class Step(
     val done: (Context) -> Boolean?,
     val open: (Context) -> Intent?,
     val optional: Boolean = false,
+    /** The button's word. */
+    val action: String = "Open settings",
 )
 
 object Setup {
     private fun isSamsung() = Build.MANUFACTURER.equals("samsung", true)
+
+    /** vivo and iQOO (OriginOS): the side key may only offer their own assistant, and background apps get stopped. */
+    fun isVivo() = Build.MANUFACTURER.equals("vivo", true) || Build.MANUFACTURER.equals("iqoo", true)
+
+    fun backgroundOk(c: Context): Boolean = c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)
 
     fun readerOn(c: Context): Boolean = KnotReaderService.active != null ||
         (Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "").contains("${c.packageName}/")
@@ -91,9 +100,22 @@ object Setup {
         Step(
             "sidekey", "Hold the side key for Knot",
             "Press and hold the side key: Knot reads what's on screen.",
-            if (isSamsung()) "Press and hold → Digital assistant." else "Set the power or side key's long press to the assistant.",
+            when {
+                isSamsung() -> "Press and hold → Digital assistant."
+                isVivo() -> "In Settings, find the power key's press-and-hold option and pick the digital assistant. If it only offers Jovi, use the Knot tile instead."
+                else -> "Set the power or side key's long press to the assistant."
+            },
             { sideKeyOn(it) },
             { if (isSamsung()) Intent("com.samsung.android.intent.action.SIDE_KEY_LONG_PRESS_SETTINGS") else Intent(Settings.ACTION_SETTINGS) },
+        ),
+        Step(
+            "tile", "Add the Knot tile",
+            "Pull down Quick Settings and tap Knot: the same as holding the side key, on any phone.",
+            if (Build.VERSION.SDK_INT >= 33) "Tap Add, then confirm." else "Pull down Quick Settings → edit (pencil) → drag Knot in.",
+            { KnotTileService.isAdded(it) },
+            { null }, // asked in-app on Android 13+
+            optional = !isVivo(),
+            action = "Add",
         ),
         Step(
             "reader", "Let Knot read the screen when you ask",
@@ -121,6 +143,16 @@ object Setup {
             { if (Build.VERSION.SDK_INT >= 31) Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${it.packageName}")) else null },
         ),
         Step(
+            "background", "Keep reminders working in the background",
+            if (isVivo()) "vivo and iQOO phones stop apps in the background. This keeps reminders and \"money is back\" matching on time."
+            else "Some phones stop apps in the background. This keeps reminders and \"money is back\" matching on time.",
+            if (isVivo()) "Tap Allow. Also allow Knot under Battery → background power use." else "Tap Allow.",
+            { backgroundOk(it) },
+            { Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${it.packageName}")) },
+            optional = !isVivo(),
+            action = "Allow",
+        ),
+        Step(
             "textmenu", "Remember and Do in the text menu",
             "Select any text → Remember or Do. Works in Chrome, Gmail and Messages.",
             if (isSamsung()) "Select some text → ⋮ → Manage apps → switch Knot on." else "It's there already. Select text and look in ⋮.",
@@ -132,6 +164,21 @@ object Setup {
             optional = true,
         ),
     )
+
+    /** Android 13+: the system asks "Add Knot to Quick Settings?" in one tap. */
+    @androidx.annotation.RequiresApi(33)
+    fun askForTile(c: Context) {
+        val sbm = c.getSystemService(android.app.StatusBarManager::class.java) ?: return
+        sbm.requestAddTileService(
+            ComponentName(c, KnotTileService::class.java), "Knot",
+            android.graphics.drawable.Icon.createWithResource(c, com.codefathers.knot.R.drawable.ic_knot),
+            c.mainExecutor,
+        ) { result ->
+            if (result == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
+                result == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED
+            ) KnotTileService.markAdded(c, true)
+        }
+    }
 
     fun allRequiredDone(c: Context) = steps().filter { !it.optional }.all { it.done(c) != false }
 }
@@ -164,6 +211,7 @@ fun SetupScreen(onDone: () -> Unit) {
                 val s = steps[i]
                 StepCard(i + 1, s, state[i]) {
                     if (s.key == "notify" && Build.VERSION.SDK_INT >= 33) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    else if (s.key == "tile" && Build.VERSION.SDK_INT >= 33) Setup.askForTile(context)
                     else s.open(context)?.let { intent ->
                         runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                             .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
@@ -215,7 +263,8 @@ private fun StepCard(n: Int, s: Step, done: Boolean?, onFix: () -> Unit) {
                     Text(s.how, style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                         if (s.key == "notify") Button(onClick = onFix, shape = RoundedCornerShape(14.dp)) { Text("Allow") }
-                        else OutlinedButton(onClick = onFix, shape = RoundedCornerShape(14.dp)) { Text("Open settings") }
+                        else if (s.key == "tile" && Build.VERSION.SDK_INT < 33) Unit
+                        else OutlinedButton(onClick = onFix, shape = RoundedCornerShape(14.dp)) { Text(s.action) }
                     }
                 } else {
                     Text("Done", style = MaterialTheme.typography.labelMedium, color = KnotColors.Untied)

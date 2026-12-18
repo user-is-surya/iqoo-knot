@@ -39,6 +39,8 @@
     <uses-permission android:name="android.permission.REORDER_TASKS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- vivo/iQOO and other phones stop background apps: lets reminders and untie keep working -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Untie from SMS only, asked for when the user switches it on -->
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <!-- Screenshot sweeper only, asked for when the user switches it on -->
@@ -170,6 +172,19 @@
             android:taskAffinity="com.codefathers.knot.assist"
             android:exported="false"
             android:theme="@style/Theme.Knot.Sheet" />
+
+        <!-- Quick Settings tile: Knot this screen (for phones whose side key can't open Knot) -->
+        <service
+            android:name=".capture.KnotTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_knot"
+            android:label="Knot"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="false" />
+        </service>
 
         <service
             android:name=".capture.assist.KnotAssistService"
