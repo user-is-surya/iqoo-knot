@@ -36,7 +36,7 @@ import java.io.File
  * Debug only: runs eval/messages.txt through the same path the sheet uses (scam guard, Gemma,
  * grounding, rules when Gemma finds nothing) and writes one line per message.
  *
- *   adb push eval/messages.txt /sdcard/Android/data/com.codefathers.knot/files/eval/
+ *   adb push eval/messages.txt eval/holdout.txt /sdcard/Android/data/com.codefathers.knot/files/eval/
  *   adb shell am start -n com.codefathers.knot/.lab.EvalActivity [--es only t0,g0]
  *   adb pull /sdcard/Android/data/com.codefathers.knot/files/eval/gemma-<model>-<phone>.tsv eval/results/
  */
@@ -65,9 +65,10 @@ class EvalActivity : ComponentActivity() {
 
     private suspend fun run(only: List<String>?) {
         val dir = getExternalFilesDir("eval")!!
-        val src = File(dir, "messages.txt")
-        if (!src.isFile) { say("no ${src.absolutePath}: push eval/messages.txt first"); return }
-        val cases = Eval.parse(src.readText()).filter { c -> only == null || only.any { c.id.startsWith(it) } }
+        // both sets by default; pushed with adb next to each other
+        val files = (intent.getStringExtra("set")?.let { listOf(it) } ?: listOf("messages.txt", "holdout.txt")).map { File(dir, it) }.filter { it.isFile }
+        if (files.isEmpty()) { say("nothing in ${dir.absolutePath}: push eval/messages.txt and eval/holdout.txt first"); return }
+        val cases = files.flatMap { Eval.parse(it.readText()) }.filter { c -> only == null || only.any { c.id.startsWith(it) } }
         val profile = DeviceProfile.of(this)
         say("eval ${cases.size} messages on ${Build.MANUFACTURER} ${Build.MODEL}: ${profile.describe()}")
         if (!Gemma.available(this)) { say("no model on this phone"); return }

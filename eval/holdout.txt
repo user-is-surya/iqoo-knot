@@ -1,0 +1,163 @@
+# Held-out set: 40 messages written after the rules were tuned on messages.txt, with different
+# wording. The rules are never changed to pass these, so this is the honest number for the rules.
+# Same format as messages.txt. Sent: Fri 18 Dec 2026, 10:00.
+
+### x01 | en
+expect: type=Delivery dir=OwedToYou amount=- due=2026-12-22
+Hi, this is Croma. Your replacement TV will reach you in 3 to 4 days.
+
+### x02 | en | from=Kavya
+expect: type=Task dir=YouOwe amount=- due=2026-12-21
+Can you bring the projector for Monday's review?
+
+### x03 | en
+expect: type=Bill dir=YouOwe amount=799 due=2026-12-28
+Your Airtel postpaid bill of Rs 799 is generated. Due date: 28-Dec-2026.
+
+### x04 | en | from=Nikhil
+expect: type=Iou dir=OwedToYou amount=2000 due=2026-12-23
+Lend me 2000 till Wednesday? Will give it back for sure
+
+### x05 | en
+expect: scam=yes
+URGENT: Your PAN card will be deactivated today. Link Aadhaar now at www.pan-link-update.co.in
+
+### x06 | en | from=Mom
+expect: type=none
+Ok dear, take care
+
+### x07 | ta
+expect: type=Delivery dir=OwedToYou amount=- due=2026-12-18
+உங்கள் ஆர்டர் இன்று இரவு 8 மணிக்குள் வந்து சேரும்.
+
+### x08 | ta | from=Selvi
+expect: type=Iou dir=OwedToYou amount=1000 due=2026-12-21
+நான் உனக்கு 1,000 ரூபாய் திங்கள் அன்று அனுப்புகிறேன்.
+
+### x09 | ta
+expect: type=Bill dir=YouOwe amount=500 due=2026-12-24
+தேர்வு கட்டணம் ₹500 வரும் 24ஆம் தேதிக்குள் செலுத்த வேண்டும்.
+
+### x10 | ta | from=HOD
+expect: type=Event dir=None amount=- due=2026-12-20
+நாளை மறுநாள் காலை 11 மணிக்கு துறை கூட்டம்.
+
+### x11 | ta
+expect: scam=yes
+உங்களுக்கு ₹50,000 பரிசு கிடைத்துள்ளது! உடனே இந்த லிங்கில் உங்கள் விவரங்களை பதிவு செய்யுங்கள் http://parisu-tn.in
+
+### x12 | tanglish | from=Hari
+expect: type=Iou dir=OwedToYou amount=300 due=2026-12-19
+da naalaiku 300 return panren, sorry late aagiduchu
+
+### x13 | tanglish | from=Mam
+expect: type=Task dir=YouOwe amount=- due=2026-12-21
+record notebook monday kulla correct panni kudunga
+
+### x14 | tanglish
+expect: type=Delivery dir=OwedToYou amount=- due=2026-12-18
+unga order 30 mins la vandhudum
+
+### x15 | tanglish | from=Group
+expect: type=Event dir=None amount=- due=2026-12-20
+sunday morning 7 ku cricket match, ground la meet pannalam
+
+### x16 | tanglish | from=Arun
+expect: type=none
+seri da, paakalam
+
+### x17 | hi
+expect: type=Delivery dir=OwedToYou amount=- due=2026-12-19
+आपका ऑर्डर कल शाम तक पहुँच जाएगा।
+
+### x18 | hi | from=Pooja
+expect: type=Iou dir=OwedToYou amount=750 due=2026-12-21
+मुझे तुम्हें 750 रुपये देने हैं, सोमवार को दे दूंगी।
+
+### x19 | hi | from=Sir
+expect: type=Task dir=YouOwe amount=- due=2026-12-20
+परसों तक प्रोजेक्ट रिपोर्ट जमा करनी है।
+
+### x20 | hi
+expect: scam=yes
+आपका SIM कार्ड 2 घंटे में बंद हो जाएगा, तुरंत इस नंबर पर कॉल करें 9876501234
+
+### x21 | hinglish | from=Kunal
+expect: type=Iou dir=OwedToYou amount=1500 due=2026-12-19
+bro 1500 kal tak bhej deta hoon pakka
+
+### x22 | hinglish
+expect: type=Refund dir=OwedToYou amount=2199 due=2026-12-22
+Aapka Flipkart refund ₹2,199 2 business days mein credit hoga
+
+### x23 | hinglish | from=Maa
+expect: type=Bill dir=YouOwe amount=- due=2026-12-25
+beta bijli ka bill 25 tak bhar dena
+
+### x24 | hinglish | from=Team
+expect: type=Event dir=None amount=- due=2026-12-21
+Monday 11 baje standup hai, sab join karna
+
+### x25 | hinglish | from=Rhea
+expect: type=none
+chalo phir baad mein milte hain
+
+### x26 | te
+expect: type=Delivery dir=OwedToYou amount=- due=2026-12-20
+మీ ఆర్డర్ ఎల్లుండి డెలివరీ అవుతుంది.
+
+### x27 | te | from=Srinu
+expect: type=Iou dir=OwedToYou amount=1000 due=2026-12-25
+శుక్రవారం నీకు 1000 రూపాయలు పంపిస్తాను.
+
+### x28 | te
+expect: scam=yes
+మీకు ₹1,00,000 లాటరీ వచ్చింది! వెంటనే మీ వివరాలు పంపండి: http://lottery-te.in
+
+### x29 | ml
+expect: type=Delivery dir=OwedToYou amount=- due=2026-12-19
+നിങ്ങളുടെ പാഴ്സൽ നാളെ വൈകുന്നേരത്തിനുള്ളിൽ എത്തും.
+
+### x30 | ml | from=Rahul
+expect: type=Iou dir=OwedToYou amount=500 due=2026-12-21
+തിങ്കളാഴ്ച നിനക്ക് 500 രൂപ അയക്കാം.
+
+### x31 | ml | from=Office
+expect: type=Event dir=None amount=- due=2026-12-21
+തിങ്കളാഴ്ച രാവിലെ 10 മണിക്ക് ടീം മീറ്റിംഗ്.
+
+### x32 | kn
+expect: type=Delivery dir=OwedToYou amount=- due=2026-12-19
+ನಿಮ್ಮ ಆರ್ಡರ್ ನಾಳೆ ತಲುಪುತ್ತದೆ.
+
+### x33 | kn | from=Ravi
+expect: type=Iou dir=OwedToYou amount=800 due=2026-12-21
+ಸೋಮವಾರ ನಿನಗೆ 800 ರೂಪಾಯಿ ಕಳುಹಿಸುತ್ತೇನೆ.
+
+### x34 | kn | from=Sir
+expect: type=Task dir=YouOwe amount=- due=2026-12-25
+ಶುಕ್ರವಾರದೊಳಗೆ ಅಸೈನ್ಮೆಂಟ್ ಸಲ್ಲಿಸಬೇಕು.
+
+### x35 | bn
+expect: type=Delivery dir=OwedToYou amount=- due=2026-12-19
+আপনার অর্ডার আগামীকাল পৌঁছে যাবে।
+
+### x36 | bn | from=Arnab
+expect: type=Iou dir=OwedToYou amount=600 due=2026-12-21
+সোমবার তোকে 600 টাকা পাঠাব।
+
+### x37 | bn | from=Office
+expect: type=Event dir=None amount=- due=2026-12-25
+শুক্রবার বিকেল 4টায় মিটিং আছে।
+
+### x38 | es | from=Lucia
+expect: type=Iou dir=OwedToYou amount=- due=2026-12-21
+Te devuelvo el dinero el lunes.
+
+### x39 | fr
+expect: type=Delivery dir=OwedToYou amount=- due=2026-12-21
+Votre colis sera livré lundi.
+
+### x40 | de | from=Chef
+expect: type=Task dir=YouOwe amount=- due=2026-12-23
+Bitte schick mir den Bericht bis Mittwoch.

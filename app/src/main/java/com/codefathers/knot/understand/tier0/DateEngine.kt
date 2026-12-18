@@ -49,9 +49,12 @@ object DateEngine {
         for (m in ABSOLUTE_DMY.findAll(t)) if (free(m.range)) absoluteDmy(m, base)?.let { dates += it; take(m.range) }
         for (m in ABSOLUTE_MDY.findAll(t)) if (free(m.range)) absoluteMdy(m, base)?.let { dates += it; take(m.range) }
         for (m in NUMERIC_DATE.findAll(t)) if (free(m.range)) numeric(m, base)?.let { dates += it; take(m.range) }
+        for (m in OTHER_DATE.findAll(t)) if (free(m.range)) otherDate(m, base)?.let { dates += it; take(m.range) }
         for (m in OFFSET.findAll(t)) if (free(m.range)) offset(m, t, base)?.let { dates += it; take(m.range) }
+        for (m in OTHER_OFFSET.findAll(t)) if (free(m.range)) offset(m, t, base)?.let { dates += it; take(m.range) }
         for (m in RELATIVE_DAY.findAll(t)) if (free(m.range)) relativeDay(m, base)?.let { dates += it; take(m.range) }
         for (m in WEEKDAY.findAll(t)) if (free(m.range)) weekday(m, base)?.let { dates += it; take(m.range) }
+        for (m in OTHER_WEEKDAY.findAll(t)) if (free(m.range)) otherWeekday(m, base)?.let { dates += it; take(m.range) }
 
         val times = TIME.findAll(t).filter { free(it.range) }.mapNotNull { timeOf(it, t) }.toList()
         val usedTimes = HashSet<Int>()
@@ -121,12 +124,12 @@ object DateEngine {
         val b = base.at
 
         return when {
-            unit.startsWith("h") || unit.startsWith("ghant") -> {
+            unit.startsWith("h") || unit.startsWith("ghant") || OTHER_HOURS.any { unit.startsWith(it) } -> {
                 val at = b.plusHours(n.toLong())
                 DueMention(m.range.first, m.range.last + 1, m.value.trim(), at.toLocalDate(), at.toLocalTime(), DueMention.Kind.Offset,
                     "${base.label} + $n hours$rangeNote = ${fmtDay(at.toLocalDate())}, ${fmtTime(at.toLocalTime())}")
             }
-            unit.startsWith("week") || unit.startsWith("hafte") || unit.startsWith("vaaram") -> {
+            unit.startsWith("week") || unit.startsWith("hafte") || unit.startsWith("vaaram") || OTHER_WEEKS.any { unit.startsWith(it) } -> {
                 val d = if (working) addWorkingDays(b.toLocalDate(), n * 5) else b.toLocalDate().plusWeeks(n.toLong())
                 DueMention(m.range.first, m.range.last + 1, m.value.trim(), d, null, DueMention.Kind.Offset,
                     "${base.label} + $n ${if (working) "working " else ""}week${if (n > 1) "s" else ""}$rangeNote = ${fmtDay(d)}")
@@ -171,6 +174,22 @@ object DateEngine {
         val label = when (qualifier) { "next" -> "Next"; "this" -> "This"; "coming" -> "Coming"; else -> "The next" }
         return DueMention(m.range.first, m.range.last + 1, m.value.trim(), d, null, DueMention.Kind.Weekday,
             "$label ${dow.getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH)} after ${fmtDay(today)} = ${fmtDay(d)}")
+    }
+
+    /** A weekday written in an Indian or other language: the next one after today. */
+    private fun otherWeekday(m: MatchResult, base: BaseTime): DueMention? {
+        val dow = OTHER_WEEKDAYS[m.groupValues[1]] ?: return null
+        val today = base.at.toLocalDate()
+        val d = today.with(TemporalAdjusters.next(dow))
+        return DueMention(m.range.first, m.range.last + 1, m.value.trim(), d, null, DueMention.Kind.Weekday,
+            "The next ${dow.getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH)} (\"${m.value.trim()}\") after ${fmtDay(today)} = ${fmtDay(d)}")
+    }
+
+    /** "27 டிசம்பர்", "26 दिसंबर", "22 de diciembre". */
+    private fun otherDate(m: MatchResult, base: BaseTime): DueMention? {
+        val day = m.groupValues[1].toIntOrNull() ?: return null
+        val month = OTHER_MONTHS[m.groupValues[2]] ?: return null
+        return absolute(m, day, month, m.groupValues[3].toIntOrNull(), base)
     }
 
     private fun absoluteDmy(m: MatchResult, base: BaseTime): DueMention? {
@@ -222,6 +241,7 @@ object DateEngine {
             }
             g["h2"] != null -> { hour = g["h2"]!!.value.toInt(); minute = g["m2"]!!.value.toInt() }
             g["h3"] != null -> hour = g["h3"]!!.value.toInt()
+            g["h4"] != null -> hour = g["h4"]!!.value.toInt()
             g["word"] != null -> {
                 val word = g["word"]!!.value
                 val time = when {
@@ -303,8 +323,10 @@ object DateEngine {
         "sun" to DayOfWeek.SUNDAY, "ravivar" to DayOfWeek.SUNDAY, "nyayiru" to DayOfWeek.SUNDAY, "gnayiru" to DayOfWeek.SUNDAY,
     )
 
-    private val TODAY_WORDS = listOf("today", "tonight", "indru", "inniku", "innaiku", "aaj", "இன்று", "இன்னைக்கு", "आज")
-    private val DAY_AFTER_WORDS = listOf("day after tomorrow", "parso", "parson", "naalanniku", "naalanikku", "nalanniku", "நாளை மறுநாள்", "परसों")
+    private val TODAY_WORDS = listOf("today", "tonight", "indru", "inniku", "innaiku", "aaj", "இன்று", "இன்னைக்கு", "आज",
+        "ఈరోజు", "ఈ రోజు", "ಇಂದು", "ഇന്ന്", "আজ", "heute", "aujourd'hui", "hoy")
+    private val DAY_AFTER_WORDS = listOf("day after tomorrow", "parso", "parson", "naalanniku", "naalanikku", "nalanniku", "நாளை மறுநாள்", "परसों",
+        "ఎల్లుండి", "ನಾಡಿದ್ದು", "മറ്റന്നാൾ", "পরশু", "übermorgen", "après-demain", "pasado mañana")
 
     // boundaries that also work for Tamil and Devanagari (Java's \b is ASCII-only)
     private const val B = "(?<![\\p{L}\\p{M}\\p{N}])"
@@ -326,7 +348,9 @@ object DateEngine {
     private val RELATIVE_DAY = Regex(
         "$B(day after tomorrow|tonight|today|tomorrow|tmrw|tmrow|tmr|2mrw|tomo|naalaiku|naalaikku|naalaikki|naalai|nalaiku|nalaikku|" +
             "naalanniku|naalanikku|nalanniku|indru|inniku|innaiku|aaj raat|aaj|kal|parso|parson)$E" +
-            "|நாளை மறுநாள்|நாளைக்கு|நாளை|இன்னைக்கு|இன்று|परसों|कल|आज",
+            // Indian scripts: Tamil, Telugu, Kannada, Malayalam and Bengali take endings; Hindi कल/आज must stand alone (not आजकल)
+            "|$B(?:நாளை மறுநாள்|நாளை|இன்னைக்கு|இன்று|ఎల్లుండి|రేప|ఈరోజు|ఈ రోజు|ನಾಡಿದ್ದು|ನಾಳೆ|ಇಂದು|മറ്റന്നാൾ|നാളെ|ഇന്ന്|আগামীকাল|পরশু)[\\p{L}\\p{M}]*" +
+            "|$B(?:परसों|कल|आज|আজ|übermorgen|morgen|après-demain|demain|aujourd'hui|heute|pasado mañana|hoy)$EM",
     )
 
     private val WEEKDAY = Regex(
@@ -342,11 +366,60 @@ object DateEngine {
         "$B(?:(?<h1>\\d{1,2})(?:[:.](?<m1>\\d{2}))?\\s*(?<ap>am|pm|a\\.m\\.?|p\\.m\\.?)(?![\\p{L}])" +
             "|(?<h2>\\d{1,2}):(?<m2>\\d{2})(?!\\d)" +
             "|(?<h3>\\d{1,2})\\s*(?:baje|bje|mani(?:ku|kku|kki)?|o'?clock)$E" +
+            "|(?<h4>\\d{1,2})\\s*(?:बजे|மணி|గంటల|ಗಂಟೆ|മണിക്ക്|টা|uhr)[\\p{L}\\p{M}]*" +
             "|(?<word>noon|midnight|eod|end of day))",
     )
 
-    private val MORNING = Regex("morning|subah|kaalai|kalai|காலை|सुबह")
-    private val EVENING = Regex("evening|night|shaam|sham|raat|saayangalam|iravu|tonight|மாலை|இரவு|शाम|रात")
+    private val MORNING = Regex("morning|subah|kaalai|kalai|காலை|सुबह|ఉదయం|ಬೆಳಿಗ್ಗೆ|ಬೆಳಗ್ಗೆ|രാവിലെ|সকাল|morgens|mañana|matin")
+    private val EVENING = Regex("evening|night|shaam|sham|raat|saayangalam|iravu|tonight|மாலை|இரவு|शाम|रात|సాయంత్రం|రాత్రి|ಸಂಜೆ|ರಾತ್ರಿ|വൈകുന്നേരം|രാത്രി|সন্ধ্যা|রাত|abends|tarde|noche|soir")
+
+    // ---------- other languages ----------
+
+    private const val EM = "(?![\\p{L}\\p{M}\\p{N}])"
+
+    private val OTHER_HOURS = listOf("घंट", "மணி நேர", "గంటల్లో", "ಗಂಟೆಗಳಲ್ಲ", "മണിക്കൂ", "ঘণ্টা")
+    private val OTHER_WEEKS = listOf("हफ्त", "हफ़्त", "सप्ताह", "வாரத்", "వారాల", "ವಾರದ", "ആഴ്ച", "সপ্তাহ")
+
+    /** "3 வேலை நாட்களில்", "7 कार्य दिवसों में", "5 কার্যদিবসের মধ্যে": the same groups as [OFFSET]. */
+    private val OTHER_OFFSET = Regex(
+        "$B(\\d{1,3})(?:\\s*(?:-|to|से|முதல்)\\s*(\\d{1,3}))?\\s*" +
+            "((?:வேலை|कार्य|कामकाजी|పని|ಕೆಲಸದ|പ്രവൃത്തി|কার্য)\\s*)?" +
+            "(நாட்க|நாள|दिन|दिवस|రోజు|రోజుల|దిన|ದಿನ|ദിവസ|দিন|দিবস|" + (OTHER_HOURS + OTHER_WEEKS).joinToString("|") + ")[\\p{L}\\p{M}]*",
+    )
+
+    private val OTHER_WEEKDAYS: Map<String, DayOfWeek> = buildMap {
+        fun put(d: DayOfWeek, vararg w: String) = w.forEach { put(it, d) }
+        put(DayOfWeek.SUNDAY, "ஞாயிற்றுக்கிழமை", "ஞாயிறு", "रविवार", "इतवार", "ఆదివారం", "ಭಾನುವಾರ", "ഞായറാഴ്ച", "রবিবার", "domingo", "dimanche", "sonntag", "الأحد")
+        put(DayOfWeek.MONDAY, "திங்கட்கிழமை", "திங்கள்கிழமை", "सोमवार", "సోమవారం", "ಸೋಮವಾರ", "തിങ്കളാഴ്ച", "সোমবার", "lunes", "lundi", "montag", "الاثنين")
+        put(DayOfWeek.TUESDAY, "செவ்வாய்க்கிழமை", "मंगलवार", "మంగళవారం", "ಮಂಗಳವಾರ", "ചൊവ്വാഴ്ച", "মঙ্গলবার", "martes", "mardi", "dienstag", "الثلاثاء")
+        put(DayOfWeek.WEDNESDAY, "புதன்கிழமை", "बुधवार", "బుధవారం", "ಬುಧವಾರ", "ബുധനാഴ്ച", "বুধবার", "miércoles", "mercredi", "mittwoch", "الأربعاء")
+        put(DayOfWeek.THURSDAY, "வியாழக்கிழமை", "गुरुवार", "बृहस्पतिवार", "గురువారం", "ಗುರುವಾರ", "വ്യാഴാഴ്ച", "বৃহস্পতিবার", "jueves", "jeudi", "donnerstag", "الخميس")
+        put(DayOfWeek.FRIDAY, "வெள்ளிக்கிழமை", "शुक्रवार", "శుక్రవారం", "ಶುಕ್ರವಾರ", "വെള്ളിയാഴ്ച", "শুক্রবার", "viernes", "vendredi", "freitag", "الجمعة")
+        put(DayOfWeek.SATURDAY, "சனிக்கிழமை", "शनिवार", "శనివారం", "ಶನಿವಾರ", "ശനിയാഴ്ച", "শনিবার", "sábado", "samedi", "samstag", "السبت")
+    }
+    private val OTHER_WEEKDAY = Regex("$B(" + OTHER_WEEKDAYS.keys.sortedByDescending { it.length }.joinToString("|") + ")[\\p{L}\\p{M}]*")
+
+    private val OTHER_MONTHS: Map<String, Int> = buildMap {
+        val names = listOf(
+            listOf("ஜனவரி", "जनवरी", "జనవరి", "ಜನವರಿ", "ജനുവരി", "জানুয়ারি", "enero", "janvier", "januar"),
+            listOf("பிப்ரவரி", "फ़रवरी", "फरवरी", "ఫిబ్రవరి", "ಫೆಬ್ರವರಿ", "ഫെബ്രുവരി", "ফেব্রুয়ারি", "febrero", "février", "februar"),
+            listOf("மார்ச்", "मार्च", "మార్చి", "ಮಾರ್ಚ್", "മാർച്ച്", "মার্চ", "marzo", "mars", "märz"),
+            listOf("ஏப்ரல்", "अप्रैल", "ఏప్రిల్", "ಏಪ್ರಿಲ್", "ഏപ്രിൽ", "এপ্রিল", "abril", "avril"),
+            listOf("மே", "मई", "మే", "ಮೇ", "മേയ്", "মে", "mayo", "mai"),
+            listOf("ஜூன்", "जून", "జూన్", "ಜೂನ್", "ജൂൺ", "জুন", "junio", "juin", "juni"),
+            listOf("ஜூலை", "जुलाई", "జూలై", "ಜುಲೈ", "ജൂലൈ", "জুলাই", "julio", "juillet", "juli"),
+            listOf("ஆகஸ்ட்", "अगस्त", "ఆగస్టు", "ಆಗಸ್ಟ್", "ഓഗസ്റ്റ്", "আগস্ট", "agosto", "août"),
+            listOf("செப்டம்பர்", "सितंबर", "सितम्बर", "సెప్టెంబర్", "ಸೆಪ್ಟೆಂಬರ್", "സെപ്റ്റംബർ", "সেপ্টেম্বর", "septiembre", "septembre"),
+            listOf("அக்டோபர்", "अक्टूबर", "అక్టోబర్", "ಅಕ್ಟೋಬರ್", "ഒക്ടോബർ", "অক্টোবর", "octubre", "octobre", "oktober"),
+            listOf("நவம்பர்", "नवंबर", "नवम्बर", "నవంబర్", "ನವೆಂಬರ್", "നവംബർ", "নভেম্বর", "noviembre", "novembre"),
+            listOf("டிசம்பர்", "दिसंबर", "दिसम्बर", "డిసెంబర్", "ಡಿಸೆಂಬರ್", "ഡിസംബർ", "ডিসেম্বর", "diciembre", "décembre", "dezember"),
+        )
+        names.forEachIndexed { i, ws -> ws.forEach { put(it, i + 1) } }
+    }
+    private val OTHER_DATE = Regex(
+        "$B(\\d{1,2})(?:ஆம்|\\.|er)?\\s*(?:de\\s+)?(" + OTHER_MONTHS.keys.sortedByDescending { it.length }.joinToString("|") + ")[\\p{L}\\p{M}]*" +
+            "(?:[\\s,]+(?:de\\s+)?(\\d{4}))?",
+    )
 }
 
 private val DAY_FMT = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)

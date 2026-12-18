@@ -54,6 +54,7 @@ object Extractors {
         }
         for (m in MONEY_BEFORE.findAll(text)) if (free(m.range)) money(m.groupValues[1], m)?.let(::add)
         for (m in MONEY_AFTER.findAll(text)) if (free(m.range)) money(m.groupValues[1], m)?.let(::add)
+        for (m in MONEY_NATIVE.findAll(text)) if (free(m.range)) money(m.groupValues[1], m)?.let(::add)
         for (m in PHONE.findAll(text)) if (free(m.range)) add(Entity(Entity.Kind.Phone, m.value.trim(), m.range.first, m.range.last + 1))
 
         return out.sortedBy { it.start }
@@ -93,6 +94,8 @@ object Extractors {
 
     private val MONEY_BEFORE = Regex("(?:₹|\\brs\\.?|\\binr)\\s?$AMOUNT$NA(?:\\s?/-)?", RegexOption.IGNORE_CASE)
     private val MONEY_AFTER = Regex("$NB$AMOUNT\\s?(?:rs\\.?|rupees?|rupaye|rupay|bucks|inr|/-)$NA", RegexOption.IGNORE_CASE)
+    /** "200 ரூபாய்", "300 रुपये", "350 টাকা": the rupee word in Indian scripts, with its case endings. */
+    private val MONEY_NATIVE = Regex("$NB$AMOUNT\\s?(?:ரூபாய்|ரூ\\.|रुपय|रुपए|रुपये|रु\\.|రూపాయ|రూ\\.|ರೂಪಾಯ|ರೂ\\.|രൂപ|টাকা|ટકા|ਰੁਪਏ)[\\p{L}\\p{M}]*")
 
     private val PNR = Regex("pnr(?:\\s*(?:no\\.?|number|#))?\\s*[:\\-]?\\s*(\\d{10})$NA", RegexOption.IGNORE_CASE)
     private val UPI_REF = Regex(

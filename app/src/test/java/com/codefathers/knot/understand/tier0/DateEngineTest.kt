@@ -131,4 +131,49 @@ class DateEngineTest {
     @Test fun workingDaysHelper() {
         assertEquals(LocalDate.of(2026, 12, 21), DateEngine.addWorkingDays(LocalDate.of(2026, 12, 18), 1))
     }
+
+    // Indian scripts and other languages, worded differently from eval/messages.txt
+
+    @Test fun nativeTomorrowAndDayAfter() {
+        assertEquals(LocalDate.of(2026, 12, 19), due("రేపటి మీటింగ్ మర్చిపోవద్దు", fri18)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 19), due("ನಾಳೆ ಸಂಜೆ 6 ಗಂಟೆಗೆ ಬನ್ನಿ", fri18)!!.date)
+        assertEquals(LocalTime.of(18, 0), due("ನಾಳೆ ಸಂಜೆ 6 ಗಂಟೆಗೆ ಬನ್ನಿ", fri18)!!.time)
+        assertEquals(LocalDate.of(2026, 12, 20), due("മറ്റന്നാൾ പണം തരാം", fri18)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 19), due("আগামীকাল দেখা হবে", fri18)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 19), due("நாளைக்குள் அனுப்பு", fri18)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 19), due("Wir sehen uns morgen", fri18)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 19), due("On se voit demain", fri18)!!.date)
+    }
+
+    @Test fun hindiWordsInsideOtherWordsAreNotDates() {
+        assertNull(due("आजकल बहुत काम है", fri18))
+        assertNull(due("कलम कहाँ है?", fri18))
+        assertNull(due("সকালে চা খাব", fri18))
+    }
+
+    @Test fun nativeWeekdays() {
+        assertEquals(LocalDate.of(2026, 12, 21), due("సోమవారం కలుద్దాం", fri18)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 23), due("बुधवार को मिलते हैं", fri18)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 25), due("வெள்ளிக்கிழமை பார்க்கலாம்", fri18)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 24), due("വ്യാഴാഴ്ച വരാം", fri18)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 22), due("on se voit mardi", fri18)!!.date)
+    }
+
+    @Test fun nativeMonthsAndWorkingDays() {
+        assertEquals(LocalDate.of(2027, 1, 5), due("परीक्षा 5 जनवरी को है", fri18)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 31), due("31 டிசம்பர் கடைசி நாள்", fri18)!!.date)
+        assertEquals(LocalDate.of(2027, 1, 10), due("El pago vence el 10 de enero de 2027", fri18)!!.date)
+        // Fri 18 + 4 working days = Thu 24
+        assertEquals(LocalDate.of(2026, 12, 24), due("4 పని దినాల్లో వస్తుంది", fri18)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 24), due("৪ নয়, 4 কার্যদিবসের মধ্যে", fri18)!!.date)
+        // 2-4 working days: the later end
+        assertEquals(LocalDate.of(2026, 12, 24), due("2-4 ಕೆಲಸದ ದಿನಗಳಲ್ಲಿ", fri18)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 21), due("72 घंटे में", fri18)!!.date)
+    }
+
+    @Test fun oClockInIndianScripts() {
+        assertEquals(LocalTime.of(9, 0), due("कल सुबह 9 बजे", fri18)!!.time)
+        assertEquals(LocalTime.of(19, 0), due("நாளை மாலை 7 மணிக்கு", fri18)!!.time)
+        assertEquals(LocalTime.of(10, 0), due("আগামীকাল সকাল 10টায়", fri18)!!.time)
+    }
 }

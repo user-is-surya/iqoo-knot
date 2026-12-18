@@ -13,25 +13,32 @@ import java.io.File
 class EvalTest {
     private val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "eval/messages.txt").isFile }
     private val cases = Eval.parse(File(root, "eval/messages.txt").readText())
+    private val holdout = Eval.parse(File(root, "eval/holdout.txt").readText())
 
     @Test fun setIsWellFormed() {
         assertEquals(80, cases.size)
         assertEquals(cases.size, cases.map { it.id }.toSet().size)
         assertTrue(cases.groupBy { it.lang }.size >= 10)
+        assertEquals(40, holdout.size)
+        assertTrue("ids must not overlap", cases.none { c -> holdout.any { it.id == c.id } })
     }
 
     @Test fun scoreRulesAndAnyPhoneRuns() {
         val out = File(root, "eval/results").apply { mkdirs() }
         val rules = cases.map(Eval::rules)
-        File(out, "rules.tsv").writeText(rules.joinToString("\n", postfix = "\n") { Eval.line(it) })
-        val report = StringBuilder(Eval.render("Rules only (tier 0 + router, no model), on the PC", Eval.table(cases, rules.associateBy { it.id })))
-        report.appendLine("avg ${"%.1f".format(rules.map { it.ms }.average())} ms per message on the PC")
+        val held = holdout.map(Eval::rules)
+        File(out, "rules.tsv").writeText((rules + held).joinToString("\n", postfix = "\n") { Eval.line(it) })
+        val report = StringBuilder(Eval.render("Rules only (tier 0 + router, no model), messages.txt: the set the rules were tuned on", Eval.table(cases, rules.associateBy { it.id })))
+        report.appendLine()
+        report.append(Eval.render("Rules only, holdout.txt: written after tuning, never tuned on", Eval.table(holdout, held.associateBy { it.id })))
+        report.appendLine("avg ${"%.1f".format((rules + held).map { it.ms }.average())} ms per message on the PC")
+        val all = cases + holdout
 
         for (f in out.listFiles { f -> f.name.startsWith("gemma-") && f.name.endsWith(".tsv") }.orEmpty().sortedBy { it.name }) {
             val got = f.readLines().mapNotNull(Eval::readLine).associateBy { it.id }
-            val ran = cases.filter { it.id in got }
+            val ran = all.filter { it.id in got }
             report.appendLine()
-            report.append(Eval.render("${f.nameWithoutExtension} (${ran.size} of ${cases.size} messages, on the phone)", Eval.table(ran, got)))
+            report.append(Eval.render("${f.nameWithoutExtension} (${ran.size} messages, on the phone)", Eval.table(ran, got)))
             got.values.map { it.ms }.filter { it > 0 }.takeIf { it.isNotEmpty() }?.let { report.appendLine("avg ${it.average().toLong()} ms per message on the phone") }
         }
         File(out, "summary.txt").writeText(report.toString())
