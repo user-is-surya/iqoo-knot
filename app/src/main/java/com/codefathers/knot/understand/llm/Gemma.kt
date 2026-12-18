@@ -32,6 +32,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.async
 import org.json.JSONObject
 import java.io.File
 
@@ -161,12 +163,23 @@ object Gemma {
     private const val STALL_LIMIT_MS = 30_000L
     /** One voice clip (at most 30 s of speech). */
     private const val HEAR_LIMIT_MS = 90_000L
+    /** Loading Gemma with audio before the first clip (about 50 s on a mid phone). */
+    private const val HEAR_TOTAL_MS = 150_000L
+    /** Waiting for another Gemma job (a load can take ~50 s on a mid phone). */
+    private const val LOCK_WAIT_MS = 150_000L
     @Volatile private var lastProgress = 0L
 
     /** Reads a transcript and streams the knots Gemma finds. */
     fun read(context: Context, prompt: String): Flow<ReadEvent> = callbackFlow {
         val app = context.applicationContext
-        lock.lock()
+        // a stuck engine holds the lock: don't wait on it forever, the rules still make the cards
+        if (withTimeoutOrNull(LOCK_WAIT_MS) { lock.lock() } == null) {
+            Log.w(TAG, "read: gemma busy for ${LOCK_WAIT_MS / 1000} s, giving up")
+            trySend(ReadEvent.Failed("busy"))
+            close()
+            awaitClose { }
+            return@callbackFlow
+        }
         var conv: Conversation? = null
         var watchdog: Job? = null
         try {
@@ -283,29 +296,41 @@ object Gemma {
      * The text then goes through the normal reading, so every date and amount is still checked
      * against what was said. Returns null when there's no model or it can't hear this one.
      */
-    suspend fun hear(context: Context, clips: List<ByteArray>): String? = withContext(Dispatchers.Default) {
-        val app = context.applicationContext
+    suspend fun hear(context: Context, clips: List<ByteArray>): String? {
+        // the work runs on Gemma's own scope; if the engine wedges in a call we can't cancel,
+        // the caller still gets an answer ("couldn't hear this") instead of waiting forever
+        val job = scope.async { hearNow(context.applicationContext, clips) }
+        return withTimeoutOrNull(HEAR_TOTAL_MS + HEAR_LIMIT_MS * clips.size) { job.await() }
+            ?: run { if (job.isActive) Log.w(TAG, "hear gave up waiting (engine stuck?)"); null }
+    }
+
+    private suspend fun hearNow(app: Context, clips: List<ByteArray>): String? =
         lock.withLock {
             val t0 = SystemClock.elapsedRealtime()
             val spec = ensureLoaded(app, vision = true) ?: return@withLock null
             try {
-                val parts = clips.map { clip ->
-                    engine!!.createConversation(
-                        ConversationConfig(
-                            systemInstruction = Contents.of(HEAR_SYSTEM),
-                            samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
-                            maxOutputToken = 500,
-                        ),
-                    ).use { c ->
-                        val dog = scope.launch {
-                            delay(HEAR_LIMIT_MS)
-                            Log.w(TAG, "hear stalled on ${spec.label}, cancelling")
-                            runCatching { c.cancelProcess() }
-                        }
-                        try {
-                            c.sendMessage(Message.user(Contents.of(Content.AudioBytes(clip), Content.Text("Write down what is said.")))).toString().trim()
-                        } finally { dog.cancel() }
+                val parts = clips.mapIndexed { i, clip ->
+                    var conv: Conversation? = null
+                    val dog = scope.launch {
+                        delay(HEAR_LIMIT_MS)
+                        Log.w(TAG, "hear stalled on ${spec.label} clip=$i conv=${conv != null}, cancelling")
+                        runCatching { conv?.cancelProcess() }
                     }
+                    try {
+                        Log.d(TAG, "hear clip=$i bytes=${clip.size} creating conversation")
+                        engine!!.createConversation(
+                            ConversationConfig(
+                                systemInstruction = Contents.of(HEAR_SYSTEM),
+                                samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
+                                maxOutputToken = 500,
+                            ),
+                        ).use { c ->
+                            conv = c
+                            Log.d(TAG, "hear clip=$i sending")
+                            c.sendMessage(Message.user(Contents.of(Content.AudioBytes(clip), Content.Text("Write down what is said.")))).toString().trim()
+                                .also { Log.d(TAG, "hear clip=$i done chars=${it.length}") }
+                        }
+                    } finally { dog.cancel() }
                 }
                 val out = parts.filter { it.isNotBlank() }.joinToString(" ")
                 Log.i(TAG, "hear model=${spec.label} clips=${clips.size} ms=${SystemClock.elapsedRealtime() - t0} chars=${out.length}")
@@ -319,7 +344,6 @@ object Gemma {
                 scheduleRelease()
             }
         }
-    }
 
     private const val SEE_SYSTEM = "You copy text from pictures exactly as written, in its own script and language. " +
         "Keep the line order. Mark chat bubbles on the right with \"me:\". Write only the text, nothing else."

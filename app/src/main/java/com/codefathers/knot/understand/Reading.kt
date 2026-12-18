@@ -96,6 +96,8 @@ object Reading {
              "properties":{"m":{"type":"integer"},"say":{"type":"string"}}}}}}
     """.trimIndent()
 
+    private val MONEY_WORDS = Regex("""(?i)\b(?:pay|paid|owe|owes|back|return|money|rupees?|rs)\b|₹""")
+
     /** Drafts from the model's answer, checked against the transcript. */
     fun drafts(t: Transcript, knots: List<ModelKnot>, open: List<OpenKnot>, model: String, millis: Long?): List<Draft> =
         knots.mapNotNull { k -> draft(t, k, open, model, millis) }.fold(emptyList()) { acc, d -> Same.mergeInto(acc, d) }
@@ -111,10 +113,16 @@ object Reading {
         val dropped = ArrayList<String>()
         val context = listOfNotNull(t.chatTitle, line.speaker).joinToString(" ")
 
-        val type = CardType.parse(k.type) ?: quick.type
+        var type = CardType.parse(k.type) ?: quick.type
         var dir = Direction.parse(k.dir) ?: quick.direction
         // a promise the user made in their own message is theirs to keep
         if (line.fromMe == true && quick.route.confident && quick.route.direction == Direction.YouOwe && dir == Direction.OwedToYou) dir = Direction.YouOwe
+        // and someone else saying "I'll pay you back 300" owes the user, whatever Gemma guessed
+        // (only for the knot about the money: "submit lab record" on the same line stays a task)
+        val aboutMoney = type == CardType.Iou || listOfNotNull(k.title, k.quote).any { MONEY_WORDS.containsMatchIn(it) }
+        val theyOwe = line.fromMe == false && aboutMoney && quick.route.confident && quick.route.type == CardType.Iou &&
+            quick.route.direction == Direction.OwedToYou && (type != CardType.Iou || dir != Direction.OwedToYou)
+        if (theyOwe) { type = CardType.Iou; dir = Direction.OwedToYou }
         if (!type.promise && dir != Direction.None && type != CardType.Event) dir = Direction.None
 
         val who = k.who?.let {
@@ -129,7 +137,8 @@ object Reading {
         val due: DueMention? = phrase?.let { DateEngine.due(it, base) } ?: quick.due
         val dateNote: String? = if (phrase != null && due == null) "Couldn't work out \"$phrase\". Set the date by hand." else null
 
-        val title = k.title?.trim()?.takeIf { it.length in 3..80 && '{' !in it }
+        val title = if (theyOwe) Understand.defaultTitle(type, dir, who, null, emptyList(), line.text)
+        else k.title?.trim()?.takeIf { it.length in 3..80 && '{' !in it }
             ?.takeIf { Grounding.titleGrounded(it, line.text, context) } ?: run { if (k.title != null) dropped += "title"; quick.title }
         // everything Gemma pointed at is missing from the text: it made this one up
         val anchors = listOfNotNull(k.whenPhrase, k.where, k.who, k.quote).size
