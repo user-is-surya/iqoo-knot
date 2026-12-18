@@ -22,10 +22,12 @@ data class DeviceProfile(
     val model: String,
     val thermal: Int,
     val nativeLibDir: String,
+    /** Debug builds only: act as another tier, to run the flagship path on a mid phone. */
+    val forcedTier: Tier? = null,
 ) {
     enum class Tier { FLAGSHIP, MID, LOW }
 
-    val tier: Tier get() = tierFor(ramGb)
+    val tier: Tier get() = forcedTier ?: tierFor(ramGb)
 
     val qualcomm: Boolean get() = socMaker.contains("qti", true) || socMaker.contains("qualcomm", true)
 
@@ -48,6 +50,7 @@ data class DeviceProfile(
         append("${maker.replaceFirstChar { it.uppercase() }} $model")
         if (socModel.isNotBlank()) append(" · $socModel")
         append(" · %.1f GB · ${tier.name.lowercase()}".format(ramGb))
+        if (forcedTier != null) append(" (forced)")
         if (thermal > 0) append(" · heat $thermal")
     }
 
@@ -87,6 +90,9 @@ data class DeviceProfile(
                 model = Build.MODEL,
                 thermal = pm.currentThermalStatus,
                 nativeLibDir = context.applicationInfo.nativeLibraryDir,
+                forcedTier = if (!com.codefathers.knot.BuildConfig.DEBUG) null else
+                    context.getSharedPreferences(ModelChoice.PREFS, Context.MODE_PRIVATE).getString("tier", null)
+                        ?.let { t -> Tier.entries.firstOrNull { it.name.equals(t, true) } },
             )
         }
     }

@@ -15,6 +15,29 @@ import java.nio.ByteOrder
  * best: 16 kHz mono, in clips of at most 30 seconds.
  */
 object VoiceNote {
+
+    private val SELF = listOf(
+        Regex("""(?i:\b(?:this is|it's|it is|i am|i'm|myself|hi,? i'm)\s+)(\p{Lu}\p{L}+)"""),
+        Regex("""\b(\p{Lu}\p{L}+)\s+(?i:here)\b"""),
+        Regex("""(?i:\b(?:main|mai|naan|nan)\s+)(\p{Lu}\p{L}+)\s+(?i:bol|pes|speaking)"""),
+    )
+    private val NOT_NAMES = setOf(
+        "I", "Not", "Just", "Going", "Sure", "Sorry", "Calling", "Back", "Also", "Your", "The", "This",
+        "Ok", "Okay", "Free", "Busy", "Done", "Still", "Really", "Very", "So", "Here", "There", "Coming", "On",
+        "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "Today", "Tomorrow",
+    )
+
+    /**
+     * Who is talking in a voice note, when they say so near the start ("this is Arjun",
+     * "Arjun here", "main Arjun bol raha hoon"). Null means we don't know, and the note is
+     * read as the user's own.
+     */
+    fun speaker(text: String): String? {
+        val head = text.take(90)
+        return SELF.firstNotNullOfOrNull { r ->
+            r.findAll(head).map { it.groupValues[1] }.firstOrNull { it.length >= 2 && it !in NOT_NAMES }
+        }
+    }
     private const val TAG = "Knot.Voice"
     const val RATE = 16_000
     const val CLIP_SECONDS = 30

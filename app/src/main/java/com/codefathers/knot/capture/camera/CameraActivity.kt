@@ -88,7 +88,7 @@ class CameraActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        Gemma.warmUp(this)
+        Gemma.warmUp(this, media = true)
         setContent {
             KnotTheme {
                 val c = capture

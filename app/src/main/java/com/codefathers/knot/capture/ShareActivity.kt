@@ -36,11 +36,10 @@ class ShareActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        Gemma.warmUp(this)
-
         val pkg = referrer?.host?.takeIf { it != packageName }
         val label = pkg?.let(::appLabel)
         val uris = uris(intent)
+        Gemma.warmUp(this, media = uris.isNotEmpty())
         val now = System.currentTimeMillis()
 
         if (uris.isEmpty()) {
@@ -61,6 +60,8 @@ class ShareActivity : ComponentActivity() {
                 capture = Capture(
                     CaptureMode.Remember, heard, true, pkg,
                     listOfNotNull(label, "voice note").joinToString(" · "), now,
+                    // "this is Arjun, I'll pay you back" is Arjun talking, so it's owed to you
+                    speaker = VoiceNote.speaker(heard),
                 )
             } else lifecycleScope.launch {
                 val p = PictureReader.read(this@ShareActivity, uris, intent.type)

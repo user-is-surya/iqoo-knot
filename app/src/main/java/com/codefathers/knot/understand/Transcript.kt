@@ -73,9 +73,9 @@ data class Transcript(
     }
 
     companion object {
-        /** A selection or shared text: one message, sender and time unknown. */
-        fun ofText(text: String, now: LocalDateTime, appLabel: String?): Transcript =
-            Transcript(listOf(ChatLine(text.trim())), now, appLabel)
+        /** A selection or shared text: one message, time unknown, sender unknown unless given. */
+        fun ofText(text: String, now: LocalDateTime, appLabel: String?, speaker: String? = null): Transcript =
+            Transcript(listOf(ChatLine(text.trim(), speaker)), now, appLabel)
     }
 }
 

@@ -278,7 +278,7 @@ private fun buildTranscript(capture: Capture, now: LocalDateTime): Transcript {
             ChatLayout.transcript(screen.pieces, screen.width, screen.height, now, capture.sourceLabel)
         capture.mode == CaptureMode.Screen ->
             Transcript(capture.text.lines().map { it.trim() }.filter { it.length > 3 }.map { ChatLine(it) }, now, capture.sourceLabel, isChat = true)
-        else -> Transcript.ofText(capture.text, now, capture.sourceLabel)
+        else -> Transcript.ofText(capture.text, now, capture.sourceLabel, capture.speaker)
     }
     return if (Features.isOn(Feature.GroupCatchUp) && CatchUp.wanted(t)) t.copy(catchUp = true, myName = Features.myName) else t
 }

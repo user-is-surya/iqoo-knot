@@ -143,9 +143,11 @@ object Gemma {
     fun currentLabel(): String = loaded?.label ?: "gemma"
 
     /** Start loading in the background, as early as possible (side key, menu tap). */
-    fun warmUp(context: Context) {
+    fun warmUp(context: Context, media: Boolean = false) {
         val app = context.applicationContext
-        scope.launch { runCatching { lock.withLock { ensureLoaded(app) } } }
+        // media: a picture or voice note is coming, so load the image and audio parts now
+        // rather than loading twice
+        scope.launch { runCatching { lock.withLock { ensureLoaded(app, vision = media) } } }
     }
 
     /** Free the model now (Android is low on memory, or the app went away). */
@@ -153,11 +155,20 @@ object Gemma {
         scope.launch { lock.withLock { if (loaded != null) { release(); Log.i(TAG, "released on request") } } }
     }
 
+    /** No output at all for this long: the read has stalled. Long chats on a mid phone take ~20 s to start. */
+    private const val FIRST_OUTPUT_LIMIT_MS = 90_000L
+    /** Output stopped coming for this long. */
+    private const val STALL_LIMIT_MS = 30_000L
+    /** One voice clip (at most 30 s of speech). */
+    private const val HEAR_LIMIT_MS = 90_000L
+    @Volatile private var lastProgress = 0L
+
     /** Reads a transcript and streams the knots Gemma finds. */
     fun read(context: Context, prompt: String): Flow<ReadEvent> = callbackFlow {
         val app = context.applicationContext
         lock.lock()
         var conv: Conversation? = null
+        var watchdog: Job? = null
         try {
             val t0 = SystemClock.elapsedRealtime()
             val wasWarm = loaded != null
@@ -174,10 +185,27 @@ object Gemma {
                 var firstMs: Long? = null
                 val c = base!!.clone()
                 conv = c
+                // the engine can stall (seen once on a phone short of memory): give up instead of
+                // leaving the sheet waiting forever
+                lastProgress = SystemClock.elapsedRealtime()
+                watchdog = launch {
+                    while (true) {
+                        delay(2_000)
+                        val quiet = SystemClock.elapsedRealtime() - lastProgress
+                        if (quiet > (if (acc.isEmpty()) FIRST_OUTPUT_LIMIT_MS else STALL_LIMIT_MS)) {
+                            Log.w(TAG, "read stalled on ${spec.label} after ${quiet} ms quiet, chars=${acc.length}")
+                            runCatching { c.cancelProcess() }
+                            trySend(ReadEvent.Failed("stalled"))
+                            close()
+                            break
+                        }
+                    }
+                }
                 c.sendMessageAsync(
                     Message.user(prompt),
                     object : MessageCallback {
                         override fun onMessage(message: Message) {
+                            lastProgress = SystemClock.elapsedRealtime()
                             acc.append(message.toString())
                             val items = JsonCut.completedItems(acc.toString(), "knots")
                             while (emitted < items.size) {
@@ -222,6 +250,7 @@ object Gemma {
             close()
         }
         awaitClose {
+            watchdog?.cancel()
             runCatching { conv?.cancelProcess() }
             runCatching { conv?.close() }
             scheduleRelease()
@@ -244,8 +273,10 @@ object Gemma {
         )
     }.getOrNull()
 
-    private const val HEAR_SYSTEM = "You write down speech exactly as spoken, in its own language and script: Tamil in Tamil script, " +
-        "Hindi in Devanagari, English in English, and mixed speech mixed the same way. Write only the words, nothing else."
+    private const val HEAR_SYSTEM = "You write down speech word for word in the language the speaker uses. " +
+        "English speech stays in English letters. Speech in an Indian language goes in that language's own script " +
+        "(for example Tamil in Tamil script, Hindi in Devanagari). If the speaker mixes languages, mix them the same way. " +
+        "Never translate and never transliterate. Write only the words, nothing else."
 
     /**
      * Writes down what a voice note says, clip by clip (each at most 30 s, 16 kHz mono WAV).
@@ -265,7 +296,16 @@ object Gemma {
                             samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
                             maxOutputToken = 500,
                         ),
-                    ).use { c -> c.sendMessage(Message.user(Contents.of(Content.AudioBytes(clip), Content.Text("Write down what is said.")))).toString().trim() }
+                    ).use { c ->
+                        val dog = scope.launch {
+                            delay(HEAR_LIMIT_MS)
+                            Log.w(TAG, "hear stalled on ${spec.label}, cancelling")
+                            runCatching { c.cancelProcess() }
+                        }
+                        try {
+                            c.sendMessage(Message.user(Contents.of(Content.AudioBytes(clip), Content.Text("Write down what is said.")))).toString().trim()
+                        } finally { dog.cancel() }
+                    }
                 }
                 val out = parts.filter { it.isNotBlank() }.joinToString(" ")
                 Log.i(TAG, "hear model=${spec.label} clips=${clips.size} ms=${SystemClock.elapsedRealtime() - t0} chars=${out.length}")

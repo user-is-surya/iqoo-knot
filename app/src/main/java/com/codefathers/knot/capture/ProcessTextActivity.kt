@@ -26,6 +26,8 @@ data class Capture(
     val screen: ScreenRead? = null,
     /** Shared pictures, kept with the knot (a ticket for the Day-of pass). */
     val attachments: List<android.net.Uri> = emptyList(),
+    /** Who is talking, when we know (a voice note that starts "this is Arjun"). */
+    val speaker: String? = null,
 )
 
 /**

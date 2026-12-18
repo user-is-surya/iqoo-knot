@@ -16,7 +16,7 @@ data class ModelChoice(
 ) {
     companion object {
         const val AUTO = "auto"
-        private const val PREFS = "llm_choice"
+        const val PREFS = "llm_choice"
 
         fun read(context: Context): ModelChoice {
             val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
