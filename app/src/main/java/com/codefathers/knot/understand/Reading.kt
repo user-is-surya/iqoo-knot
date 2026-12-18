@@ -59,6 +59,8 @@ object Reading {
         - when: copy the time words exactly as written ("12 pm this sunday", "naalaiku 10am"). Do not work out dates.
         - where and who: copy exactly as written. Never invent anything.
         - quote: if one line holds two things, the exact words for this one.
+        - Tamil and other Indian scripts: -ணும், -வேண்டும், -ना है, -ాలి mean it must be done (task). ரீஃபண்ட், திருப்பி அனுப்பப்படும் = refund.
+          கட்டணம், பில், வாடகை = bill. Keep "when" in the script it was written in.
         - Skip greetings, jokes, "ok", stickers and things already done.
         - If nothing is worth keeping: {"knots":[]}
         - Only if the input says "Catch-up: yes": after knots, add "digest": up to 3 short lines on what the group decided or changed,
@@ -70,6 +72,9 @@ object Reading {
 
         [1] PVR Grand Galada  AVATAR: FIRE AND ASH (UA)  Sat, 19 Dec | 07:15 PM  Screen 4  F12, F13  Booking ID: WJ7KQ2
         {"knots":[{"m":1,"type":"event","dir":"none","title":"Avatar: Fire and Ash at PVR Grand Galada","when":"Sat, 19 Dec | 07:15 PM","where":"PVR Grand Galada"}]}
+
+        [1] Sat 19 Dec, 8:05 PM, Kavin: திங்கள்கிழமைக்குள் அசைன்மென்ட் அனுப்பணும், மறக்காதே
+        {"knots":[{"m":1,"type":"task","dir":"you_owe","title":"Send the assignment","when":"திங்கள்கிழமைக்குள்"}]}
 
         [1] Fri 18 Dec, 8:00 PM, Rahul: DBMS record tomorrow 10am
         [2] Fri 18 Dec, 8:01 PM, Rahul
