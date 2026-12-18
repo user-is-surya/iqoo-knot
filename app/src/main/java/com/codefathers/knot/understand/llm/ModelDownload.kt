@@ -52,15 +52,37 @@ object ModelDownload {
     val E4B_GPU = ModelFile("gemma-4-E4B-it-gpu.litertlm", "gemma-4-E4B-it-litert-lm", "b36a48015f01",
         3_357_796_980, "06ae3ca30bb4d7f98b4a34444cf67d31ce822d71af91de7ad5b3f808d4508e2a")
 
+    // EmbeddingGemma 2 text 270M, for Ask Knot's search by meaning (~165 MB, 100+ languages)
+    private const val EMBED_REPO = "embeddinggemma-2-text-270m-litert-lm"
+    private const val EMBED_REV = "9be6e8b90982"
+    val EMBED = ModelFile("embeddinggemma-2-text-270m.litertlm", EMBED_REPO, EMBED_REV,
+        164_626_432, "2d079ee2f6f066b1f368e8d7c819f55214eaef1d0513b312321901f30ab286fb")
+
+    /** Google's NPU builds of the same model, one per Snapdragon (Build.SOC_MODEL). */
+    val EMBED_NPU: Map<String, ModelFile> = mapOf(
+        "SM8550" to ModelFile("embeddinggemma-2-text-270m_Qualcomm_SM8550.litertlm", EMBED_REPO, EMBED_REV,
+            207_896_576, "6a5043146940e738cfa9111aa445b1cdb3dc7bbef30caef367622f14ada1a895"),
+        "SM8650" to ModelFile("embeddinggemma-2-text-270m_Qualcomm_SM8650.litertlm", EMBED_REPO, EMBED_REV,
+            207_798_272, "7dabcb17eed982d6de4435aaf29cc56147a627f6ab20a1e37aadd7af5399457b"),
+        "SM8750" to ModelFile("embeddinggemma-2-text-270m_Qualcomm_SM8750.litertlm", EMBED_REPO, EMBED_REV,
+            187_596_800, "b5615709768db4ca4fb4f04514e7e41b0680ccb12dd5f90371193f7fd12e7c99"),
+        "SM8850" to ModelFile("embeddinggemma-2-text-270m_Qualcomm_SM8850.litertlm", EMBED_REPO, EMBED_REV,
+            202_293_248, "72992b649c812ae9e30ffa9ad88fc662e649f7b643500d28051fbd457ad0d22a"),
+    )
+
     /** What this phone should have, best first. */
     fun wanted(tier: DeviceProfile.Tier): List<ModelFile> = when (tier) {
-        DeviceProfile.Tier.FLAGSHIP -> listOf(E4B_GPU, E2B_GPU)
-        else -> listOf(E2B_GPU)
+        DeviceProfile.Tier.FLAGSHIP -> listOf(E4B_GPU, E2B_GPU, EMBED)
+        else -> listOf(E2B_GPU, EMBED)
     }
 
+    /** [wanted], plus the NPU build of the search model when this chip has one and the runtime is in the APK. */
+    fun wanted(profile: DeviceProfile): List<ModelFile> =
+        wanted(profile.tier) + listOfNotNull(EMBED_NPU[profile.socModel.uppercase()]?.takeIf { profile.hasQualcommNpuRuntime })
+
     /** A wanted file is there when a file of that name and exact size is in a model folder. */
-    fun missing(context: Context, tier: DeviceProfile.Tier = DeviceProfile.of(context).tier): List<ModelFile> =
-        wanted(tier).filter { f -> Gemma.modelDirs(context).none { File(it, f.name).let { x -> x.isFile && x.length() == f.bytes } } }
+    fun missing(context: Context, profile: DeviceProfile = DeviceProfile.of(context)): List<ModelFile> =
+        wanted(profile).filter { f -> Gemma.modelDirs(context).none { File(it, f.name).let { x -> x.isFile && x.length() == f.bytes } } }
 
     fun totalBytes(files: List<ModelFile>) = files.sumOf { it.bytes }
 

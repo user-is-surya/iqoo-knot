@@ -30,7 +30,7 @@ fun ModelCard() {
     val context = LocalContext.current
     val profile = remember { DeviceProfile.of(context) }
     val progress by remember { ModelDownload.progress(context) }.collectAsState(initial = null)
-    val missing = remember(progress?.state) { ModelDownload.missing(context, profile.tier) }
+    val missing = remember(progress?.state) { ModelDownload.missing(context, profile) }
     val model = remember(progress?.state) { Gemma.candidates(context).firstOrNull() }
     val gb = ModelDownload.totalBytes(missing) / 1e9
 

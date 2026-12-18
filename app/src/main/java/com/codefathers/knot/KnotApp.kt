@@ -16,7 +16,7 @@ class KnotApp : Application() {
 
     /** Opened on first use, off the main thread by whoever asks first. */
     val database: KnotDatabase by lazy { KnotDatabase.open(this) }
-    val repository: KnotRepository by lazy { KnotRepository(database.knots(), database.activity()) }
+    val repository: KnotRepository by lazy { KnotRepository(database.knots(), database.activity(), database.vectors()) }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
@@ -24,7 +24,7 @@ class KnotApp : Application() {
         // but the moment Android says memory is tight, it goes.
         @Suppress("DEPRECATION")
         val tight = level in TRIM_MEMORY_RUNNING_LOW until TRIM_MEMORY_UI_HIDDEN || level >= TRIM_MEMORY_MODERATE
-        if (tight) Gemma.releaseNow()
+        if (tight) { Gemma.releaseNow(); com.codefathers.knot.understand.llm.Embedder.releaseNow() }
     }
 
     override fun onCreate() {

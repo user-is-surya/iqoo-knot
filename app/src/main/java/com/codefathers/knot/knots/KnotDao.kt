@@ -57,6 +57,10 @@ interface KnotDao {
     @Query("SELECT COUNT(*) FROM knots WHERE origin = :uri")
     suspend fun countOrigin(uri: String): Int
 
+    /** Everything Ask Knot can answer from: open and untied knots, newest first. */
+    @Query("SELECT * FROM knots WHERE status != 'Dismissed' ORDER BY updatedAt DESC LIMIT :limit")
+    suspend fun askable(limit: Int = 500): List<Knot>
+
     @Query("SELECT * FROM knots WHERE status = 'Open' AND dueAt IS NOT NULL")
     suspend fun openWithDue(): List<Knot>
 

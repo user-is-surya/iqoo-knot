@@ -6,7 +6,7 @@ import com.codefathers.knot.promise.Reminders
 import kotlinx.coroutines.flow.Flow
 
 /** The one place the app reads and writes knots. */
-class KnotRepository(private val dao: KnotDao, private val log: ActivityDao) {
+class KnotRepository(private val dao: KnotDao, private val log: ActivityDao, val vectors: VectorDao) {
 
     fun activity(): Flow<List<Activity>> = log.observe()
     suspend fun clearActivity() = log.clear()
@@ -103,6 +103,8 @@ class KnotRepository(private val dao: KnotDao, private val log: ActivityDao) {
 
     suspend fun openOwedWithAmount() = dao.openOwedWithAmount()
     suspend fun openWithDue() = dao.openWithDue()
+
+    suspend fun askable(limit: Int = 500) = dao.askable(limit)
 
     /** Full-text search; each word is matched as a prefix ("wifi" finds "wifi", "rahul" finds "rahul's"). */
     suspend fun search(text: String): List<Knot> {

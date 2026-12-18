@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,9 @@ import com.codefathers.knot.understand.llm.Gemma
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.codefathers.knot.knots.MeaningIndex
+import com.codefathers.knot.understand.Meaning
+import com.codefathers.knot.understand.llm.Embedder
 import java.time.LocalDate
 
 private const val TAG = "Knot.Ask"
@@ -66,6 +70,11 @@ fun AskScreen(onBack: () -> Unit, onOpenKnot: (Long) -> Unit) {
     var q by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var answer by remember { mutableStateOf<AskAnswer?>(null) }
+    // load the search model and index new cards while the question is being typed
+    LaunchedEffect(Unit) {
+        val repo = KnotApp.instance.repository
+        if (Embedder.available(context)) runCatching { MeaningIndex.refresh(context, repo, withContext(Dispatchers.IO) { repo.askable() }) }
+    }
 
     fun ask(question: String) {
         if (question.isBlank()) return
@@ -75,7 +84,13 @@ fun AskScreen(onBack: () -> Unit, onOpenKnot: (Long) -> Unit) {
             val repo = KnotApp.instance.repository
             val open = withContext(Dispatchers.IO) { repo.recentOpen(200) }
             val a = Ask.exact(question, open, LocalDate.now()) ?: run {
-                val hits = Ask.rank(question, withContext(Dispatchers.IO) { repo.search(Ask.keywords(question).joinToString(" ")) })
+                val byWords = Ask.rank(question, withContext(Dispatchers.IO) { repo.search(Ask.keywords(question).joinToString(" ")) })
+                // and by meaning (EmbeddingGemma on the phone): other words, other languages
+                val askable = withContext(Dispatchers.IO) { repo.askable() }
+                val byMeaning = runCatching { MeaningIndex.find(context, repo, askable, question) }.getOrDefault(emptyList())
+                val pool = (askable + byWords).associateBy { it.id }
+                val hits = Meaning.merge(byMeaning.map { it.first }, byWords.map { it.id }).mapNotNull { pool[it] }
+                Log.i(TAG, "words=${byWords.size} meaning=${byMeaning.size}")
                 when {
                     hits.isEmpty() -> AskAnswer("I couldn't find that in your knots.", emptyList(), true)
                     else -> Ask.direct(question, hits[0]) ?: run {

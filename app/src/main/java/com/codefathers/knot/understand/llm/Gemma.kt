@@ -120,7 +120,7 @@ object Gemma {
             // NPU: only a model compiled for this exact chip, and only when Qualcomm's runtime is in the APK
             if (profile.hasQualcommNpuRuntime && profile.socModel.isNotBlank()) {
                 dirs.flatMap { it.listFiles()?.toList().orEmpty() }
-                    .filter { it.name.endsWith(".litertlm") && it.name.contains("_qualcomm_${profile.socModel}", true) && it.length() > 100_000_000 }
+                    .filter { it.name.endsWith(".litertlm") && it.name.startsWith("gemma", true) && it.name.contains("_qualcomm_${profile.socModel}", true) && it.length() > 100_000_000 }
                     .forEach { add(ModelSpec(it, Proc.NPU)) }
             }
             find("gemma-4-E4B-it-gpu.litertlm")?.let { add(ModelSpec(it, Proc.GPU)) }

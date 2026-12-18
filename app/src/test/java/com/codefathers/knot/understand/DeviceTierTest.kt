@@ -70,8 +70,8 @@ class DeviceTierTest {
 
     @Test fun each_phone_downloads_what_it_runs() {
         val iqoo = com.codefathers.knot.understand.llm.ModelDownload.wanted(Tier.FLAGSHIP)
-        assertEquals(listOf("gemma-4-E4B-it-gpu.litertlm", "gemma-4-E2B-it-gpu.litertlm"), iqoo.map { it.name })
-        assertEquals(listOf("gemma-4-E2B-it-gpu.litertlm"), com.codefathers.knot.understand.llm.ModelDownload.wanted(Tier.MID).map { it.name })
+        assertEquals(listOf("gemma-4-E4B-it-gpu.litertlm", "gemma-4-E2B-it-gpu.litertlm", "embeddinggemma-2-text-270m.litertlm"), iqoo.map { it.name })
+        assertEquals(listOf("gemma-4-E2B-it-gpu.litertlm", "embeddinggemma-2-text-270m.litertlm"), com.codefathers.knot.understand.llm.ModelDownload.wanted(Tier.MID).map { it.name })
         // pinned to a revision so the file never changes under the app
         assertTrue(iqoo.all { it.url.startsWith("https://huggingface.co/litert-community/") && !it.url.contains("/main/") && it.sha256.length == 64 })
     }
