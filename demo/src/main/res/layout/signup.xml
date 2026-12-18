@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:fitsSystemWindows="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="24dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Create your Demo Shop account" android:textSize="22sp" android:textStyle="bold" />
+        <TextView style="@style/Label" android:text="Full name" />
+        <EditText android:id="@+id/full_name" style="@style/Box" android:inputType="textPersonName|textCapWords" />
+        <TextView style="@style/Label" android:text="Email" />
+        <EditText android:id="@+id/email" style="@style/Box" android:inputType="textEmailAddress" />
+        <TextView style="@style/Label" android:text="Mobile number (10 digits)" />
+        <EditText android:id="@+id/mobile" style="@style/Box" android:inputType="phone" android:maxLength="10" />
+        <TextView style="@style/Label" android:text="Date of birth (dd/mm/yyyy)" />
+        <EditText android:id="@+id/dob" style="@style/Box" android:inputType="date" />
+        <TextView style="@style/Label" android:text="College" />
+        <EditText android:id="@+id/college" style="@style/Box" android:inputType="textCapWords" />
+        <TextView style="@style/Label" android:text="Register number" />
+        <EditText android:id="@+id/reg_no" style="@style/Box" android:inputType="textCapCharacters" />
+        <TextView style="@style/Label" android:text="Address" />
+        <EditText android:id="@+id/address" style="@style/Box" android:inputType="textPostalAddress" />
+        <TextView style="@style/Label" android:text="City" />
+        <EditText android:id="@+id/city" style="@style/Box" android:inputType="textCapWords" />
+        <TextView style="@style/Label" android:text="PIN code" />
+        <EditText android:id="@+id/pin_code" style="@style/Box" android:inputType="number" android:maxLength="6" />
+        <TextView style="@style/Label" android:text="Password" />
+        <EditText android:id="@+id/password" style="@style/Box" android:inputType="textPassword" />
+        <CheckBox android:id="@+id/agree" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:text="I agree to the terms" />
+        <Button android:id="@+id/create" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:text="Create account" />
+        <TextView android:id="@+id/result" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="12dp" android:textColor="#2F5D50" />
+    </LinearLayout>
+</ScrollView>

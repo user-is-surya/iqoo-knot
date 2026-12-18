@@ -153,6 +153,15 @@ object Setup {
             action = "Allow",
         ),
         Step(
+            "fill", "Knot Fill for forms",
+            "Sign-up forms in any app fill from your Knot profile with one tap. Never passwords, OTPs, card or ID numbers.",
+            "Pick Knot as the autofill service, then add your details in Settings → Knot Fill.",
+            { com.codefathers.knot.ui.settings.fillIsOn(it) },
+            { Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:${it.packageName}")) },
+            optional = true,
+            action = "Turn on",
+        ),
+        Step(
             "textmenu", "Remember and Do in the text menu",
             "Select any text → Remember or Do. Works in Chrome, Gmail and Messages.",
             if (isSamsung()) "Select some text → ⋮ → Manage apps → switch Knot on." else "It's there already. Select text and look in ⋮.",

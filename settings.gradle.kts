@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Knot"
 include(":app")
+include(":demo")

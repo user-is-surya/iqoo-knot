@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="24dp" android:fitsSystemWindows="true">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="Demo Shop" android:textSize="28sp" android:textStyle="bold" android:textColor="#2F5D50" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp"
+        android:text="A pretend shop that works offline, for trying Knot Fill and Knot Agent. Nothing here is real or sent anywhere."
+        android:textColor="#666666" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="24dp"
+        android:text="Your orders" android:textSize="18sp" android:textStyle="bold" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+        android:background="#EEF3F1" android:padding="14dp"
+        android:text="Order DS-405-7781234\nWireless earbuds · ₹1,249\nReturned 10 Dec · Refund initiated 11 Dec (5-7 working days)" />
+    <Button android:id="@+id/signup" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="24dp" android:text="Create account" />
+    <Button android:id="@+id/help" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="Help: refund not received" />
+</LinearLayout>

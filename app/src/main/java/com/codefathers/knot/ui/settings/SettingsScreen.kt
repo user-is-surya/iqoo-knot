@@ -86,7 +86,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, onFeatureN
                 )
             }
             item {
-                for (pair in listOf(listOf("Set up" to "setup", "Privacy" to "privacy"), listOf("Activity" to "activity", "Lab" to "lab"))) {
+                for (pair in listOf(listOf("Set up" to "setup", "Privacy" to "privacy"), listOf("Activity" to "activity", "Lab" to "lab"), listOf("Knot Fill" to "fill"))) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                         for ((label, route) in pair) {
                             Surface(

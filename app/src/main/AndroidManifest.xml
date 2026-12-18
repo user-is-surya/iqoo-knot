@@ -193,6 +193,23 @@
             android:theme="@style/Theme.Knot" />
 
         <!-- WorkManager's foreground service, for the one-time model download -->
+        <!-- Knot Fill: fills forms from your profile; never passwords, OTPs, card or ID numbers -->
+        <service
+            android:name=".act.fill.KnotFillService"
+            android:exported="true"
+            android:label="Knot Fill"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.autofill.AutofillService" />
+            </intent-filter>
+            <meta-data android:name="android.autofill" android:resource="@xml/fill_service" />
+        </service>
+        <activity
+            android:name=".act.fill.FillPickActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:fitsSystemWindows="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="24dp">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="How can we help?" android:textSize="22sp" android:textStyle="bold" />
+
+        <LinearLayout android:id="@+id/step_issue" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView style="@style/Label" android:text="What went wrong?" />
+            <RadioGroup android:id="@+id/issue" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <RadioButton android:id="@+id/issue_late" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Order is late" />
+                <RadioButton android:id="@+id/issue_refund" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Refund not received" />
+                <RadioButton android:id="@+id/issue_damaged" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Item damaged" />
+            </RadioGroup>
+            <Button android:id="@+id/next" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="Next" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/step_details" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:visibility="gone">
+            <TextView style="@style/Label" android:text="Order ID" />
+            <EditText android:id="@+id/order_id" style="@style/Box" android:inputType="textCapCharacters" />
+            <TextView style="@style/Label" android:text="Refund amount (₹)" />
+            <EditText android:id="@+id/amount" style="@style/Box" android:inputType="numberDecimal" />
+            <TextView style="@style/Label" android:text="When was the refund initiated?" />
+            <EditText android:id="@+id/refund_date" style="@style/Box" android:inputType="text" />
+            <TextView style="@style/Label" android:text="Tell us more" />
+            <EditText android:id="@+id/details" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:inputType="textMultiLine|textCapSentences" android:minLines="3" android:gravity="top" />
+            <Button android:id="@+id/submit" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:text="Submit request" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/done" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:textColor="#2F5D50" android:textSize="16sp" android:visibility="gone" />
+    </LinearLayout>
+</ScrollView>
