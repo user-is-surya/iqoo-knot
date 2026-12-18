@@ -37,8 +37,12 @@ data class Transcript(
     /** What the user's friends call them, so mentions can be spotted. */
     val myName: String? = null,
 ) {
-    /** The text the model reads. Messages are numbered so it can point back at them. */
-    fun render(openKnots: List<Pair<Long, String>> = emptyList()): String = buildString {
+    /**
+     * The text the model reads. Messages are numbered so it can point back at them.
+     * [budget] caps the message part (in characters, set per phone): when a long chat doesn't
+     * fit, the oldest messages are left out and the rest keep their numbers.
+     */
+    fun render(openKnots: List<Pair<Long, String>> = emptyList(), budget: Int = Int.MAX_VALUE): String = buildString {
         append("Now: ${fmtDay(now.toLocalDate())} ${now.year}, ${fmtTime(now.toLocalTime())}.")
         appLabel?.let { append(" App: $it.") }
         chatTitle?.let { append(" Chat: $it.") }
@@ -49,16 +53,23 @@ data class Transcript(
             for ((id, title) in openKnots) append("[K$id] $title\n")
         }
         append(if (isChat) "Messages:\n" else "Text:\n")
-        lines.forEachIndexed { i, l ->
-            append("[${i + 1}] ")
+        val rows = lines.mapIndexed { i, l ->
             val who = when (l.speaker) { null -> if (isChat) "someone" else null; ChatLine.ME -> "me"; else -> l.speaker }
             val whenText = l.at?.let { "${fmtDay(it.toLocalDate())}, ${fmtTime(it.toLocalTime())}" }
             val head = listOfNotNull(whenText, who).joinToString(", ")
-            if (head.isNotEmpty()) append(head).append(": ")
             // a picture or a document keeps its rows apart; chat messages are one line each
-            append(l.text.replace("\n", if (isChat) " " else " / ").take(if (isChat) 600 else 1400))
-            append('\n')
+            val body = l.text.replace("\n", if (isChat) " " else " / ").take(if (isChat) 600 else 1400)
+            "[${i + 1}] " + (if (head.isNotEmpty()) "$head: " else "") + body + "\n"
         }
+        // newest messages matter most: walk back from the end while they fit (always keep the last one)
+        var from = rows.size
+        var used = 0
+        while (from > 0 && (from == rows.size || used + rows[from - 1].length <= budget)) {
+            used += rows[from - 1].length
+            from--
+        }
+        if (from > 0) append("(${from} older messages left out)\n")
+        for (i in from until rows.size) append(rows[i])
     }
 
     companion object {

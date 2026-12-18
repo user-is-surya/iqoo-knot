@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -52,7 +53,9 @@ import com.codefathers.knot.lab.Lab
 import com.codefathers.knot.ui.components.localOf
 import com.codefathers.knot.ui.theme.KnotColors
 import com.codefathers.knot.understand.Transcript
+import com.codefathers.knot.understand.llm.DeviceProfile
 import com.codefathers.knot.understand.llm.Gemma
+import com.codefathers.knot.understand.llm.ModelChoice
 import com.codefathers.knot.understand.llm.ReadEvent
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -160,14 +163,36 @@ fun LabScreen(onBack: () -> Unit) {
     var benching by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { while (true) { delay(3000); tick++ } }
 
-    val ramGb = remember { Gemma.totalRamGb(context) }
-    val model = remember { Gemma.candidates(context).firstOrNull()?.label ?: "none" }
+    var choiceTick by remember { mutableStateOf(0) }
+    val profile = remember(tick) { DeviceProfile.of(context) }
+    val choice = remember(choiceTick) { ModelChoice.read(context) }
+    val model = remember(choiceTick, profile.thermal) { Gemma.candidates(context).firstOrNull()?.label ?: "none" }
 
     Page("Lab", "Real numbers from real runs on this phone. Export them as CSV.", onBack) {
         item {
             Tile {
                 Text("${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}", style = MaterialTheme.typography.titleMedium)
-                Text("Android ${Build.VERSION.RELEASE} · ${Build.SOC_MODEL.takeIf { Build.VERSION.SDK_INT >= 31 && it != Build.UNKNOWN } ?: Build.HARDWARE} · %.1f GB RAM · model: $model".format(ramGb),
+                Text("Android ${Build.VERSION.RELEASE} · ${profile.socModel.takeIf { it.isNotBlank() && it != Build.UNKNOWN } ?: Build.HARDWARE} · %.1f GB RAM · ${profile.tier.name.lowercase()} phone".format(profile.ramGb),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val plan = profile.plan
+                Text("Runs $model · ${plan.maxTokens} tokens of context · keeps it ready ${plan.keepWarmMs / 60_000.0} min" +
+                    (if (plan.speculative) " · multi-token decoding" else "") +
+                    (if (profile.hot) " · phone is hot, using the small model" else if (profile.warm) " · phone is warm" else ""),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            Tile {
+                Text("Gemma on this phone", style = MaterialTheme.typography.titleMedium)
+                Text("Auto picks from memory, chip and heat. E4B reads better, E2B is lighter.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ChoiceRow(listOf("auto" to "Auto", "e4b" to "E4B", "e2b" to "E2B"), choice.model) { ModelChoice.setModel(context, it); choiceTick++ }
+                ChoiceRow(listOf("auto" to "Auto", "npu" to "NPU", "gpu" to "GPU", "cpu" to "CPU"), choice.proc) { ModelChoice.setProc(context, it); choiceTick++ }
+                if (choice.bigTooSlow && choice.model == ModelChoice.AUTO) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Auto moved to E2B because E4B was slow here.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { ModelChoice.markBigTooSlow(context, false); choiceTick++ }) { Text("Try E4B again") }
+                }
+                if (!profile.hasQualcommNpuRuntime) Text("NPU: needs a model built for this chip; Knot uses the GPU meanwhile.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -279,5 +304,13 @@ private fun ActivityRow(a: Activity, onOpenKnot: (Long) -> Unit) {
             a.title?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             a.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
+    }
+}
+
+/** A row of chips; one is picked. */
+@Composable
+private fun ChoiceRow(options: List<Pair<String, String>>, picked: String, onPick: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+        for ((key, label) in options) FilterChip(selected = key == picked, onClick = { onPick(key) }, label = { Text(label) })
     }
 }

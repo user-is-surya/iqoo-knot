@@ -17,6 +17,8 @@ import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.MessageCallback
 import com.google.ai.edge.litertlm.ResponseFormat
 import com.google.ai.edge.litertlm.SamplerConfig
+import com.google.ai.edge.litertlm.SpeculativeDecodingConfig
+import com.google.ai.edge.litertlm.SpeculativeDecodingMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,10 +35,46 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 
+/** Which chip runs the model. */
+enum class Proc { NPU, GPU, CPU }
+
 /** One model file on disk and how to run it. */
-data class ModelSpec(val file: File, val gpu: Boolean) {
-    val label: String
-        get() = file.name.removeSuffix(".litertlm").lowercase().removeSuffix("-gpu").removeSuffix("-it") + if (gpu) "-gpu" else "-cpu"
+data class ModelSpec(val file: File, val proc: Proc) {
+    val gpu: Boolean get() = proc == Proc.GPU
+
+    /** Gemma 4 E4B (the bigger one) rather than E2B. */
+    val big: Boolean get() = file.name.contains("E4B", ignoreCase = true)
+
+    val label: String get() = "gemma-4-${if (big) "e4b" else "e2b"}-${proc.name.lowercase()}"
+
+    companion object {
+        /**
+         * Best first. Processor: the user's pick, else NPU, GPU, CPU (the NPU is the coolest and
+         * most frugal, the CPU the slowest). Within one processor the wanted size comes first.
+         * The E4B files are left out on phones below flagship unless the user asks for E4B:
+         * it doesn't fit the M35's GPU and is too slow on its CPU (Spike 3).
+         */
+        fun order(all: List<ModelSpec>, tier: DeviceProfile.Tier, wantBig: Boolean, choice: ModelChoice): List<ModelSpec> {
+            val pickedProc = Proc.entries.firstOrNull { it.name.equals(choice.proc, true) }
+            return all
+                .filter { !it.big || tier == DeviceProfile.Tier.FLAGSHIP || choice.model == "e4b" }
+                .sortedWith(compareBy({ if (it.proc == pickedProc) -1 else it.proc.ordinal }, {
+                    // on the CPU the small model wins unless E4B was asked for by name (E4B CPU ~3x slower)
+                    val big = if (it.proc == Proc.CPU && choice.model != "e4b") false else wantBig
+                    if (it.big == big) 0 else 1
+                }))
+        }
+
+        /** Auto wants E4B on flagships unless it proved slow or the phone is hot; the user's pick wins. */
+        fun wantBig(plan: LlmPlan, choice: ModelChoice): Boolean = when (choice.model) {
+            "e4b" -> true
+            "e2b" -> false
+            else -> plan.useBig && !choice.bigTooSlow
+        }
+
+        /** E4B is "too slow" here when it writes under ~6 tokens a second (~20 characters). */
+        fun tooSlow(outChars: Int, decodeMs: Long): Boolean = outChars >= 150 && decodeMs > 0 && outChars * 1000.0 / decodeMs < 20.0
+    }
 }
 
 /** What Gemma found, one knot at a time, as it writes. */
@@ -57,7 +95,6 @@ sealed interface ReadEvent {
  */
 object Gemma {
     private const val TAG = "Knot.Llm"
-    private const val KEEP_WARM_MS = 5 * 60_000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val lock = Mutex()
@@ -66,19 +103,35 @@ object Gemma {
     private var loaded: ModelSpec? = null
     private var withVision = false
     private var releaseJob: Job? = null
+    private var keepWarmMs = 5 * 60_000L
 
-    /** Models on this phone, best first. A file models/.prefer containing "cpu" puts CPU first. */
-    fun candidates(context: Context): List<ModelSpec> {
-        val dirs = listOfNotNull(File(context.filesDir, "models"), context.getExternalFilesDir("models"))
+    /** Where model files live: app storage, or the adb-pushable external dir during development. */
+    fun modelDirs(context: Context): List<File> =
+        listOfNotNull(File(context.filesDir, "models"), context.getExternalFilesDir("models"))
+
+    /** Every model file on this phone and each way it can run. */
+    fun installed(context: Context, profile: DeviceProfile = DeviceProfile.of(context)): List<ModelSpec> {
+        val dirs = modelDirs(context)
         fun find(name: String) = dirs.map { File(it, name) }.firstOrNull { it.isFile && it.length() > 100_000_000 }
-        val big = totalRamGb(context) >= 11
-        val list = buildList {
-            if (big) find("gemma-4-E4B-it-gpu.litertlm")?.let { add(ModelSpec(it, gpu = true)) }
-            find("gemma-4-E2B-it-gpu.litertlm")?.let { add(ModelSpec(it, gpu = true)) }
-            find("gemma-4-E2B-it.litertlm")?.let { add(ModelSpec(it, gpu = false)) }
+        return buildList {
+            // NPU: only a model compiled for this exact chip, and only when Qualcomm's runtime is in the APK
+            if (profile.hasQualcommNpuRuntime && profile.socModel.isNotBlank()) {
+                dirs.flatMap { it.listFiles()?.toList().orEmpty() }
+                    .filter { it.name.endsWith(".litertlm") && it.name.contains("_qualcomm_${profile.socModel}", true) && it.length() > 100_000_000 }
+                    .forEach { add(ModelSpec(it, Proc.NPU)) }
+            }
+            find("gemma-4-E4B-it-gpu.litertlm")?.let { add(ModelSpec(it, Proc.GPU)) }
+            find("gemma-4-E2B-it-gpu.litertlm")?.let { add(ModelSpec(it, Proc.GPU)) }
+            find("gemma-4-E2B-it.litertlm")?.let { add(ModelSpec(it, Proc.CPU)) }
+            find("gemma-4-E4B-it.litertlm")?.let { add(ModelSpec(it, Proc.CPU)) }
         }
-        val preferCpu = dirs.any { File(it, ".prefer").let { f -> f.isFile && f.readText().trim() == "cpu" } }
-        return if (preferCpu) list.sortedBy { it.gpu } else list
+    }
+
+    /** Models on this phone, best first for this phone right now (chip, memory, heat, the user's pick). */
+    fun candidates(context: Context): List<ModelSpec> {
+        val profile = DeviceProfile.of(context)
+        val choice = ModelChoice.read(context)
+        return ModelSpec.order(installed(context, profile), profile.tier, ModelSpec.wantBig(profile.plan, choice), choice)
     }
 
     fun available(context: Context) = candidates(context).isNotEmpty()
@@ -143,6 +196,12 @@ object Gemma {
                                 runCatching { JSONObject(item).let { it.getInt("m") to it.getString("say").trim() } }.getOrNull()
                             }
                             com.codefathers.knot.lab.DebugTrace.write(app, "read", "PROMPT\n$prompt\n\nANSWER\n$acc")
+                            // auto mode learns once if E4B is too slow on this phone and uses E2B from then on
+                            val choice = ModelChoice.read(app)
+                            if (spec.big && choice.model == ModelChoice.AUTO && !choice.bigTooSlow && ModelSpec.tooSlow(acc.length, total)) {
+                                Log.i(TAG, "e4b too slow here (chars=${acc.length} ms=$total), auto uses e2b next time")
+                                ModelChoice.markBigTooSlow(app, true)
+                            }
                             trySend(ReadEvent.Done(spec.label, loadMs, firstMs, total, emitted, digest))
                             close()
                         }
@@ -153,7 +212,7 @@ object Gemma {
                             close()
                         }
                     },
-                    responseFormat = if (spec.gpu) null else ResponseFormat.json(Reading.SCHEMA),
+                    responseFormat = if (spec.proc == Proc.CPU) ResponseFormat.json(Reading.SCHEMA) else null,
                 )
             }
         } catch (t: Throwable) {
@@ -248,38 +307,60 @@ object Gemma {
         }
     }
 
+    /** How much of a chat to hand Gemma on this phone (characters). */
+    fun inputBudget(context: Context): Int = DeviceProfile.of(context).plan.inputChars
+
+    private fun backendFor(proc: Proc, profile: DeviceProfile): Backend = when (proc) {
+        Proc.NPU -> Backend.NPU(profile.nativeLibDir)
+        Proc.GPU -> Backend.GPU()
+        Proc.CPU -> Backend.CPU()
+    }
+
     private fun ensureLoaded(context: Context, vision: Boolean = false): ModelSpec? {
         releaseJob?.cancel()
-        loaded?.let { if (!vision || withVision) return it; release() }
+        val profile = DeviceProfile.of(context)
+        val plan = profile.plan
+        keepWarmMs = plan.keepWarmMs
+        loaded?.let {
+            // a hot phone steps down from E4B before the next read
+            if (it.big && profile.hot) { Log.i(TAG, "phone is hot (${profile.thermal}), dropping ${it.label}"); release() }
+            else if (!vision || withVision) return it else release()
+        }
         for (spec in candidates(context)) {
             val t0 = SystemClock.elapsedRealtime()
-            try {
+            // multi-token prediction on flagship GPUs; if this build can't, load again without it
+            val tries = if (plan.speculative && spec.proc == Proc.GPU) listOf(true, false) else listOf(false)
+            for (speculative in tries) try {
                 val e = Engine(
                     EngineConfig(
                         modelPath = spec.file.absolutePath,
-                        backend = if (spec.gpu) Backend.GPU() else Backend.CPU(),
-                        visionBackend = if (!vision) null else if (spec.gpu) Backend.GPU() else Backend.CPU(),
+                        backend = backendFor(spec.proc, profile),
+                        // pictures go to the GPU unless the text model is on the CPU
+                        visionBackend = if (!vision) null else if (spec.proc == Proc.CPU) Backend.CPU() else Backend.GPU(),
                         maxNumImages = if (vision) 1 else null,
-                        maxNumTokens = 2048,
+                        maxNumTokens = plan.maxTokens,
                         cacheDir = context.cacheDir.absolutePath,
+                        speculativeDecodingConfig = if (speculative) SpeculativeDecodingConfig(SpeculativeDecodingMode.ON) else null,
                     ),
                 )
-                e.initialize()
-                val conv = e.createConversation(
-                    ConversationConfig(
-                        systemInstruction = Contents.of(Reading.SYSTEM),
-                        samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
-                        enableResponseFormat = !spec.gpu,
-                        prefillPrefaceOnInit = true,
-                        maxOutputToken = 400,
-                    ),
-                )
+                val conv = try {
+                    e.initialize()
+                    e.createConversation(
+                        ConversationConfig(
+                            systemInstruction = Contents.of(Reading.SYSTEM),
+                            samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0),
+                            enableResponseFormat = spec.proc == Proc.CPU,
+                            prefillPrefaceOnInit = true,
+                            maxOutputToken = 400,
+                        ),
+                    )
+                } catch (t: Throwable) { runCatching { e.close() }; throw t }
                 engine = e; base = conv; loaded = spec; withVision = vision
-                Log.i(TAG, "load model=${spec.label} vision=$vision ms=${SystemClock.elapsedRealtime() - t0}")
+                Log.i(TAG, "load model=${spec.label} vision=$vision mtp=$speculative tokens=${plan.maxTokens} ms=${SystemClock.elapsedRealtime() - t0} on ${profile.describe()}")
                 com.codefathers.knot.lab.Lab.record(context, if (vision) "load_vision" else "load", spec.label, SystemClock.elapsedRealtime() - t0)
                 return spec
             } catch (t: Throwable) {
-                Log.w(TAG, "load failed model=${spec.label}: ${t.javaClass.simpleName}: ${t.message?.take(120)}")
+                Log.w(TAG, "load failed model=${spec.label} mtp=$speculative: ${t.javaClass.simpleName}: ${t.message?.take(120)}")
                 release()
             }
         }
@@ -289,7 +370,7 @@ object Gemma {
     private fun scheduleRelease() {
         releaseJob?.cancel()
         releaseJob = scope.launch {
-            delay(KEEP_WARM_MS)
+            delay(keepWarmMs)
             lock.withLock { release(); Log.i(TAG, "released after idle") }
         }
     }

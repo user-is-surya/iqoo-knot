@@ -179,7 +179,7 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
         }
         status = ReadStatus.Reading
         var first = true
-        Gemma.read(context, transcript.render(openForModel)).collect { e ->
+        Gemma.read(context, transcript.render(openForModel, Gemma.inputBudget(context))).collect { e ->
             when (e) {
                 is ReadEvent.Loading -> status = ReadStatus.Loading(e.model)
                 is ReadEvent.Found -> {
