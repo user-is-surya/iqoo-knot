@@ -72,6 +72,7 @@ object Reminders {
         val am = context.getSystemService(AlarmManager::class.java)
         DayPass.schedule(context, k)
         Countdown.refresh(context, k)
+        LeaveBy.schedule(context, k)
         val pi = pending(context, k.id)
         val at = whenFor(k)
         if (at == null) {
@@ -91,6 +92,7 @@ object Reminders {
         NotificationManagerCompat.from(context).cancel(id.toInt())
         DayPass.cancel(context, id)
         Countdown.cancel(context, id)
+        LeaveBy.cancel(context, id)
     }
 
     /** After a reboot or an app update, alarms are gone: set them again. */

@@ -147,6 +147,7 @@
         </receiver>
         <receiver android:name=".promise.DayPassReceiver" android:exported="false" />
         <receiver android:name=".promise.CountdownReceiver" android:exported="false" />
+        <receiver android:name=".promise.LeaveByReceiver" android:exported="false" />
 
         <!-- Share to Knot -->
         <activity
