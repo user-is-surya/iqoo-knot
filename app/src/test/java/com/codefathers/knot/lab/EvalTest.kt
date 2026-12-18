@@ -36,9 +36,22 @@ class EvalTest {
 
         for (f in out.listFiles { f -> f.name.startsWith("gemma-") && f.name.endsWith(".tsv") }.orEmpty().sortedBy { it.name }) {
             val got = f.readLines().mapNotNull(Eval::readLine).associateBy { it.id }
+            // split like the rules: the holdout is the number we quote, the rules were tuned on the rest
+            for ((name, set) in listOf("messages.txt" to cases, "holdout.txt" to holdout)) {
+                val ran = set.filter { it.id in got }
+                if (ran.isEmpty()) continue
+                report.appendLine()
+                report.append(Eval.render("${f.nameWithoutExtension}, $name (${ran.size} messages, on the phone)", Eval.table(ran, got)))
+            }
             val ran = all.filter { it.id in got }
+            // what it got wrong, next to what we expected, so misses can be read without the phone
+            File(out, "misses-" + f.nameWithoutExtension.removePrefix("gemma-") + ".txt").writeText(
+                ran.filterNot { Eval.mark(it, got.getValue(it.id)).all }.joinToString("\n", postfix = "\n") { c ->
+                    "${c.id} ${c.lang}  got ${Eval.line(got.getValue(c.id)).substringAfter('\t').substringBeforeLast('\t')}  want ${c.expect}"
+                },
+            )
             report.appendLine()
-            report.append(Eval.render("${f.nameWithoutExtension} (${ran.size} messages, on the phone)", Eval.table(ran, got)))
+            report.append(Eval.render("${f.nameWithoutExtension}, both sets (${ran.size} messages, on the phone)", Eval.table(ran, got)))
             got.values.map { it.ms }.filter { it > 0 }.takeIf { it.isNotEmpty() }?.let { report.appendLine("avg ${it.average().toLong()} ms per message on the phone") }
         }
         File(out, "summary.txt").writeText(report.toString())

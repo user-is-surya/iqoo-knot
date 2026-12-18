@@ -120,6 +120,18 @@ object Reading {
         // and someone else saying "I'll pay you back 300" owes the user, whatever Gemma guessed
         // (only for the knot about the money: "submit lab record" on the same line stays a task)
         val aboutMoney = type == CardType.Iou || listOfNotNull(k.title, k.quote).any { MONEY_WORDS.containsMatchIn(it) }
+        // the small model often files a refund as a bill, or an IOU, delivery or callback as a plain task,
+        // mostly in Indian languages; when the rules found a clear cue word for the specific kind, that wins
+        val cue = quick.route
+        val generic = setOf(CardType.Task, CardType.Note)
+        val rulesKnowBetter = cue.confident && cue.type != type && when (cue.type) {
+            CardType.Refund -> type in generic || type == CardType.Bill
+            CardType.Iou -> aboutMoney && (type in generic || type == CardType.Bill)
+            CardType.Delivery, CardType.Callback -> type in generic || type == CardType.Event
+            CardType.Bill, CardType.Renewal -> type in generic
+            else -> false
+        }
+        if (rulesKnowBetter) { type = cue.type; dir = cue.direction }
         val theyOwe = line.fromMe == false && aboutMoney && quick.route.confident && quick.route.type == CardType.Iou &&
             quick.route.direction == Direction.OwedToYou && (type != CardType.Iou || dir != Direction.OwedToYou)
         if (theyOwe) { type = CardType.Iou; dir = Direction.OwedToYou }
@@ -143,7 +155,8 @@ object Reading {
         }
         val dateNote: String? = if (phrase != null && due == null) "Couldn't work out \"$phrase\". Set the date by hand." else null
 
-        val title = if (theyOwe) Understand.defaultTitle(type, dir, who, null, emptyList(), line.text)
+        // a title Gemma wrote for the wrong kind ("Pay Arjun 300") would contradict the card
+        val title = if (theyOwe || rulesKnowBetter) Understand.defaultTitle(type, dir, who, null, emptyList(), line.text)
         else k.title?.trim()?.takeIf { it.length in 3..80 && '{' !in it }
             ?.takeIf { Grounding.titleGrounded(it, line.text, context) } ?: run { if (k.title != null) dropped += "title"; quick.title }
         // everything Gemma pointed at is missing from the text: it made this one up
