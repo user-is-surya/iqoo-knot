@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_bg">#1B1C21</color>
+    <color name="widget_ink">#F2F2F4</color>
+    <color name="widget_muted">#9CA0AA</color>
+    <color name="widget_accent">#E5484D</color>
+    <color name="widget_late">#E5484D</color>
+    <color name="widget_owe">#E5484D</color>
+    <color name="widget_owed">#F2A51A</color>
+    <color name="widget_press">#24FFFFFF</color>
+</resources>
