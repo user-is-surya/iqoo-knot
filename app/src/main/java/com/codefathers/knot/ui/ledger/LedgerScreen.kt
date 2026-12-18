@@ -352,6 +352,7 @@ private fun KnotDetail(k: Knot, repo: KnotRepository?, onDismiss: () -> Unit) {
                 }
             }
             if (k.status == Status.Open) FollowUpCard(k)
+            if (k.status == Status.Open && com.codefathers.knot.promise.FollowUp.step(k) == null) ReplyCard(k)
             if (k.status == Status.Open) BundleCard(k)
             val actions = remember(k) { Actions.forInput(ActionInput.of(k), context) }
             val countable = com.codefathers.knot.promise.Countdown.canCount(k)
