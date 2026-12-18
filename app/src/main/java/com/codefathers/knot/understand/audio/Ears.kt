@@ -25,16 +25,21 @@ class Ears(
     var level = 0f
         private set
     val spoke get() = speechMs >= 300
+    /** For the log: the room's floor and the loudest chunk so far. */
+    var peak = 0f
+        private set
+    val noiseFloor get() = floor
 
     fun feed(chunk: FloatArray, n: Int = chunk.size): Say {
         val r = rms(chunk, n)
+        if (r > peak) peak = r
         level = (r * 8f).coerceIn(0f, 1f)
         heard += chunkMs
         if (floorChunks < 3) {
             floor = (floor * floorChunks + r) / (floorChunks + 1)
             floorChunks++
         }
-        val speaking = r > maxOf(MIN, floor * 3f)
+        val speaking = r > maxOf(MIN, floor * 2.5f)
         if (speaking) { speechMs += chunkMs; quietMs = 0 } else quietMs += chunkMs
         return when {
             heard >= maxMs -> Say.Full

@@ -134,7 +134,13 @@ object Reading {
         // dates: Gemma only points at the words; our engine works out the date and shows how
         val phrase = k.whenPhrase?.takeIf { Grounding.isGrounded(it, line.text) }
         if (k.whenPhrase != null && phrase == null) dropped += "when"
-        val due: DueMention? = phrase?.let { DateEngine.due(it, base) } ?: quick.due
+        val fromPhrase = phrase?.let { DateEngine.due(it, base) }
+        // Gemma sometimes points at "20-12-2026" and leaves out "Dep 13:40" further along: same day, keep the time
+        val due: DueMention? = when {
+            fromPhrase == null -> quick.due
+            fromPhrase.time == null && quick.due?.date == fromPhrase.date && quick.due.time != null -> quick.due
+            else -> fromPhrase
+        }
         val dateNote: String? = if (phrase != null && due == null) "Couldn't work out \"$phrase\". Set the date by hand." else null
 
         val title = if (theyOwe) Understand.defaultTitle(type, dir, who, null, emptyList(), line.text)

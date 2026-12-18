@@ -44,6 +44,8 @@ class KnotNotificationListener : NotificationListenerService() {
         if (n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_GROUP_SUMMARY) != 0) return
         if (n.category in SKIP_CATEGORIES) return
         val text = textOf(n) ?: return
+        // the reason a notification was passed over, never its text
+        fun skip(why: String) = Log.d(TAG, "skip $pkg: $why")
         scope.launch {
             val on = Features.current(this@KnotNotificationListener)
             if (pkg in Spotter.MONEY_APPS) {
@@ -51,15 +53,15 @@ class KnotNotificationListener : NotificationListenerService() {
                 if (Feature.UntieSms in on) Untie.parse(text, pkg, sbn.postTime)?.let { Untie.onCredit(this@KnotNotificationListener, it) }
                 return@launch
             }
-            if (Feature.PromiseSpotter !in on) return@launch
+            if (Feature.PromiseSpotter !in on) { skip("spotter off"); return@launch }
             Spotter.markSeen(this@KnotNotificationListener, pkg)
-            if (pkg !in Spotter.picked(this@KnotNotificationListener) || text.length < 8) return@launch
+            if (pkg !in Spotter.picked(this@KnotNotificationListener) || text.length < 8) { skip("app not picked (picked=${Spotter.picked(this@KnotNotificationListener).size} len=${text.length})"); return@launch }
             val key = (pkg + text).hashCode()
-            synchronized(recent) { if (!recent.add(key)) return@launch; if (recent.size > 200) recent.remove(recent.first()) }
+            synchronized(recent) { if (!recent.add(key)) { skip("seen already"); return@launch }; if (recent.size > 200) recent.remove(recent.first()) }
             val at = LocalDateTime.ofInstant(Instant.ofEpochMilli(sbn.postTime), ZoneId.systemDefault())
             val label = appLabel(pkg)
             val d = Spotter.read(text, at, pkg, label)
-            if (!Spotter.worth(d)) return@launch
+            if (!Spotter.worth(d)) { skip("not a promise (${d.type})"); return@launch }
             // never log the text, only that something was spotted
             Log.i(TAG, "noticed type=${d.type} due=${d.due != null} amount=${d.amountPaise != null} in $pkg")
             Lab.logAsync("noticed", null, "Noticed a promise", label)

@@ -141,7 +141,7 @@ class SayActivity : ComponentActivity() {
                 for (i in 0 until got) all.add(buf[i])
                 val say = ears.feed(buf, got)
                 level = ears.level
-                if (say != Ears.Say.Listening) { Log.i(TAG, "stop=$say"); break }
+                if (say != Ears.Say.Listening) { Log.i(TAG, "stop=$say floor=${"%.4f".format(ears.noiseFloor)} peak=${"%.4f".format(ears.peak)}"); break }
             }
             return if (ears.spoke) all.toArray() else FloatArray(0)
         } finally {

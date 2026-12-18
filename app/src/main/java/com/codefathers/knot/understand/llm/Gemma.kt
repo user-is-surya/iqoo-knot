@@ -289,7 +289,7 @@ object Gemma {
     private const val HEAR_SYSTEM = "You write down speech word for word in the language the speaker uses. " +
         "English speech stays in English letters. Speech in an Indian language goes in that language's own script " +
         "(for example Tamil in Tamil script, Hindi in Devanagari). If the speaker mixes languages, mix them the same way. " +
-        "Never translate and never transliterate. Write only the words, nothing else."
+        "Never translate and never transliterate. Write only the words, nothing else. If there is no clear speech, only noise or music, write nothing at all; never guess or make up words."
 
     /**
      * Writes down what a voice note says, clip by clip (each at most 30 s, 16 kHz mono WAV).

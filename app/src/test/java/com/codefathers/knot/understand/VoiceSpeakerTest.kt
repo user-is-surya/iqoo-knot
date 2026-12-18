@@ -67,4 +67,13 @@ class VoiceSpeakerTest {
         assertEquals(Direction.YouOwe, task.direction)
         assertEquals(21, task.due!!.date.dayOfMonth)
     }
+
+    @Test fun ticket_keeps_its_departure_time_when_gemma_points_at_the_date_only() {
+        val now = LocalDateTime.of(2026, 12, 18, 22, 0)
+        val t = Transcript.ofText("PNR 4521367890 Train 12635 VAIGAI EXP Dt 20-12-2026 MS-MDU Dep 13:40 Coach S4 Berth 32", now, "Messages", null)
+        val k = ModelKnot(1, "travel", "none", "Train PNR 4521367890", null, "20-12-2026", null, null, null)
+        val d = Reading.draft(t, k, emptyList(), "test", 1)!!
+        assertEquals(java.time.LocalDate.of(2026, 12, 20), d.due!!.date)
+        assertEquals(java.time.LocalTime.of(13, 40), d.due!!.time)
+    }
 }
