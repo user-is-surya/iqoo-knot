@@ -98,6 +98,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, onFeatureN
                 }
             }
             item { com.codefathers.knot.ui.elder.ElderSettingsCard() }
+            item { com.codefathers.knot.ui.widget.WidgetPinRow() }
             item {
                 Text("Helpers", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
             }
