@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Surface
@@ -130,6 +131,7 @@ fun FieldsEditor(f: Fields, onChange: (Fields) -> Unit, original: Fields? = null
             label = { Text("What") }, textStyle = MaterialTheme.typography.titleMedium,
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
         )
+        TitleLanguage(f.title) { onChange(f.copy(title = it)) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(
                 value = f.who, onValueChange = { onChange(f.copy(who = it)) }, label = { Text("Who") },
@@ -190,3 +192,40 @@ fun FieldsEditor(f: Fields, onChange: (Fields) -> Unit, original: Fields? = null
         }
     }
 }
+
+/** Keep a knot in the language it came in, or save it in English. Both stay one tap apart; Gemma translates on the phone. */
+@Composable
+private fun TitleLanguage(title: String, onTitle: (String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var native by remember { mutableStateOf<String?>(null) }
+    var english by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    if (native == null && !remember(title) { com.codefathers.knot.understand.Lang.isNotEnglish(title) }) return
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val inEnglish = native != null && title == english
+        AssistChip(
+            onClick = { if (inEnglish) { onTitle(native!!) } },
+            label = { Text("Original") },
+            enabled = inEnglish,
+        )
+        AssistChip(
+            onClick = {
+                if (inEnglish || busy) return@AssistChip
+                val cached = english.takeIf { native == title }
+                if (cached != null) { onTitle(cached); return@AssistChip }
+                busy = true
+                scope.launch {
+                    val en = com.codefathers.knot.understand.llm.Gemma.answer(
+                        context, com.codefathers.knot.promise.FollowUp.TRANSLATE_SYSTEM, title.take(400), maxTokens = 80,
+                    )?.trim()?.trim('"')?.takeIf { it.isNotEmpty() }
+                    busy = false
+                    if (en != null) { native = title; english = en; onTitle(en) }
+                }
+            },
+            label = { Text(if (busy) "Translating on your phone…" else "In English") },
+            enabled = !inEnglish && !busy,
+        )
+    }
+}
+
