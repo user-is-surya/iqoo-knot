@@ -101,6 +101,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -182,6 +183,33 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
     var routerUsed by remember { mutableStateOf(false) }
     // the router lets go of its memory when the sheet closes
     DisposableEffect(Unit) { onDispose { if (routerUsed) FunctionGemmaRouter.releaseNow() } }
+    var attempt by remember { mutableIntStateOf(0) }
+    var modelInput by remember { mutableStateOf<Pair<List<Pair<Long, String>>, List<OpenKnot>>?>(null) }
+    // the on-phone model reads it all; on "Try again" only this part runs again, the rules' cards stay
+    suspend fun readWithModel(openForModel: List<Pair<Long, String>>, open: List<OpenKnot>) {
+        status = ReadStatus.Reading
+        var first = true
+        Gemma.read(context, transcript.render(openForModel, Gemma.inputBudget(context))).collect { e ->
+            when (e) {
+                is ReadEvent.Loading -> status = ReadStatus.Loading(e.model)
+                is ReadEvent.Found -> {
+                    status = ReadStatus.Reading
+                    val d = Reading.draft(transcript, e.knot, open, Gemma.currentLabel(), null) ?: return@collect
+                    drafts = split(listOf(d)).fold(if (first) emptyList() else drafts) { acc, x -> Same.mergeInto(acc, x) }
+                    first = false
+                }
+                is ReadEvent.Done -> {
+                    status = ReadStatus.Done(e.model, ((e.loadMs ?: 0) + e.totalMs) / 1000.0, e.count)
+                    // Gemma looked and found nothing: say so instead of showing the rules' guesses
+                    if (e.count == 0 && transcript.isChat) drafts = emptyList()
+                    if (transcript.catchUp) catchUp = (CatchUp.checked(transcript, e.digest) + catchUp).distinctBy { it.line to it.say }
+                    Log.i(TAG, "shown=${drafts.size} merged=${drafts.sumOf { it.mentions - 1 }} already=${drafts.count { it.alreadyTied }} updates=${drafts.count { it.updatesKnotId != null }}")
+                }
+                is ReadEvent.Failed -> status = if (e.reason == "no model") ReadStatus.NoModel else ReadStatus.Failed(e.reason)
+            }
+        }
+    }
+
 
     LaunchedEffect(Unit) {
         val all = withContext(Dispatchers.IO) { KnotApp.instance.repository.recentOpen() }
@@ -217,27 +245,13 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
         val openForModel = openKnots.map { k ->
             k.id to (k.title + (k.dueAt?.let { " (due ${fmtDay(localOf(it).toLocalDate())})" } ?: ""))
         }
-        status = ReadStatus.Reading
-        var first = true
-        Gemma.read(context, transcript.render(openForModel, Gemma.inputBudget(context))).collect { e ->
-            when (e) {
-                is ReadEvent.Loading -> status = ReadStatus.Loading(e.model)
-                is ReadEvent.Found -> {
-                    status = ReadStatus.Reading
-                    val d = Reading.draft(transcript, e.knot, open, Gemma.currentLabel(), null) ?: return@collect
-                    drafts = split(listOf(d)).fold(if (first) emptyList() else drafts) { acc, x -> Same.mergeInto(acc, x) }
-                    first = false
-                }
-                is ReadEvent.Done -> {
-                    status = ReadStatus.Done(e.model, ((e.loadMs ?: 0) + e.totalMs) / 1000.0, e.count)
-                    // Gemma looked and found nothing: say so instead of showing the rules' guesses
-                    if (e.count == 0 && transcript.isChat) drafts = emptyList()
-                    if (transcript.catchUp) catchUp = (CatchUp.checked(transcript, e.digest) + catchUp).distinctBy { it.line to it.say }
-                    Log.i(TAG, "shown=${drafts.size} merged=${drafts.sumOf { it.mentions - 1 }} already=${drafts.count { it.alreadyTied }} updates=${drafts.count { it.updatesKnotId != null }}")
-                }
-                is ReadEvent.Failed -> status = if (e.reason == "no model") ReadStatus.NoModel else ReadStatus.Failed(e.reason)
-            }
-        }
+        modelInput = openForModel to open
+        readWithModel(openForModel, open)
+    }
+    LaunchedEffect(attempt) {
+        val input = modelInput
+        if (attempt == 0 || input == null) return@LaunchedEffect
+        readWithModel(input.first, input.second)
     }
 
     fun tie(d: Draft) {
@@ -302,6 +316,7 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
                     onTie = { tie(it) },
                     onTieAll = { drafts.filter { it !in tied && !it.alreadyTied }.forEach { tie(it) } },
                     onOpen = { editing = it },
+                    onRetry = { attempt++ },
                     onClose = onClose,
                 )
             }
@@ -380,10 +395,11 @@ private fun FoundList(
     onTie: (Draft) -> Unit,
     onTieAll: () -> Unit,
     onOpen: (Draft) -> Unit,
+    onRetry: () -> Unit,
     onClose: () -> Unit,
 ) {
     SheetHeader(heading, from)
-    StatusLine(status, drafts.size, tiedCount)
+    StatusLine(status, drafts.size, tiedCount, onRetry)
     for ((i, v) in scams) ScamCard(transcript.lines[i], v)
     if (catchUp.isNotEmpty()) CatchUpCard(catchUp, transcript)
 
@@ -489,7 +505,7 @@ private fun AlreadyRow(d: Draft, title: String, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun StatusLine(status: ReadStatus, shown: Int, tiedCount: Int) {
+private fun StatusLine(status: ReadStatus, shown: Int, tiedCount: Int, onRetry: () -> Unit) {
     val busy = status is ReadStatus.Loading || status == ReadStatus.Reading || status == ReadStatus.Rules
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
         if (busy) {
@@ -508,12 +524,22 @@ private fun StatusLine(status: ReadStatus, shown: Int, tiedCount: Int) {
                 ReadStatus.Rules, ReadStatus.Reading -> "Knot is reading the whole thing on this phone…"
                 is ReadStatus.Loading -> "Getting Knot's reader ready on this phone…"
                 is ReadStatus.Done -> "Read on this phone in %.1f s".format(status.seconds) + tiedText
-                is ReadStatus.Failed -> "Quick read only. The on-phone reader didn't answer.$tiedText"
+                is ReadStatus.Failed -> "Quick read for now: the on-phone reader didn't start.$tiedText"
                 ReadStatus.NoModel -> "Quick read only. The on-phone reader isn't ready, so these come from Knot's rules.$tiedText"
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f, fill = false),
         )
+        if (status is ReadStatus.Failed) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "Try again",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable(onClickLabel = "Read again on this phone") { onRetry() }.padding(vertical = 8.dp),
+            )
+        }
     }
 }
 

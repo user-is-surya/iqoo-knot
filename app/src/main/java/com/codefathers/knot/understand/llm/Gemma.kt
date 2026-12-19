@@ -193,9 +193,14 @@ object Gemma {
             val t0 = SystemClock.elapsedRealtime()
             val wasWarm = loaded != null
             if (!wasWarm) candidates(app).firstOrNull()?.let { trySend(ReadEvent.Loading(it.label)) }
-            val spec = ensureLoaded(app)
+            // right after an install or force-stop the GPU can refuse the first load: try once more
+            val spec = ensureLoaded(app) ?: if (candidates(app).isEmpty()) null else {
+                Log.w(TAG, "read: first load failed, trying once more")
+                delay(1_500)
+                ensureLoaded(app)
+            }
             if (spec == null) {
-                trySend(ReadEvent.Failed("no model"))
+                trySend(ReadEvent.Failed(if (candidates(app).isEmpty()) "no model" else "load failed"))
                 close()
             } else {
                 val loadMs = if (wasWarm) null else SystemClock.elapsedRealtime() - t0
