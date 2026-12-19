@@ -1,19 +1,19 @@
 Rules only (tier 0 + router, no model), messages.txt: the set the rules were tuned on
 lang        n   all-right    type    dir     amount  due     scam
-en         14   14/14 (100%) 12/12   11/11   5/5     11/11   2/2
-ta         15   15/15 (100%) 14/14   13/13   5/5     13/13   1/1
-tanglish   10   9/10 (90%)   10/10   9/9     3/4     8/9     -
-hi          8   8/8 (100%)   7/7     6/6     3/3     6/6     1/1
-hinglish   10   10/10 (100%) 9/9     8/8     4/4     8/8     1/1
-te          6   6/6 (100%)   5/5     5/5     3/3     5/5     1/1
-ml          6   6/6 (100%)   6/6     5/5     3/3     5/5     -
-kn          6   6/6 (100%)   5/5     5/5     3/3     5/5     1/1
-bn          6   6/6 (100%)   6/6     5/5     3/3     5/5     -
+en         16   16/16 (100%) 13/13   12/12   6/6     12/12   3/3
+ta         17   16/17 (94%)  15/15   14/14   6/6     13/14   2/2
+tanglish   12   11/12 (91%)  11/11   9/9     3/4     8/9     1/1
+hi         11   11/11 (100%) 8/8     7/7     3/3     7/7     3/3
+hinglish   12   11/12 (91%)  10/10   9/9     4/5     9/9     2/2
+te          9   8/9 (88%)    5/6     5/5     3/3     6/6     3/3
+ml          8   7/8 (87%)    7/7     6/6     4/4     5/6     1/1
+kn          8   8/8 (100%)   6/6     5/5     3/3     6/6     2/2
+bn          8   8/8 (100%)   7/7     6/6     3/3     6/6     1/1
 es          1   1/1 (100%)   1/1     1/1     -       1/1     -
 fr          1   1/1 (100%)   1/1     1/1     -       1/1     -
 de          1   1/1 (100%)   1/1     1/1     -       1/1     -
 ar          1   1/1 (100%)   1/1     1/1     -       1/1     -
-all        85   84/85 (98%)  78/78   71/71   32/33   70/71   7/7
+all       105   100/105 (95%)86/87   77/77   35/37   76/79   18/18
 
 Rules only, holdout.txt: written after tuning, never tuned on
 lang        n   all-right    type    dir     amount  due     scam
@@ -30,7 +30,7 @@ es          1   0/1 (0%)     0/1     0/1     -       1/1     -
 fr          1   1/1 (100%)   1/1     1/1     -       1/1     -
 de          1   1/1 (100%)   1/1     1/1     -       1/1     -
 all        40   19/40 (47%)  19/36   24/33   9/12    31/33   2/4
-avg 1.8 ms per message on the PC
+avg 1.9 ms per message on the PC
 
 gemma-gemma-4-e2b-gpu-sm-m356b, messages.txt (85 messages, on the phone)
 lang        n   all-right    type    dir     amount  due     scam
