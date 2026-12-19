@@ -44,6 +44,19 @@ class SameTest {
         assertEquals(LocalDate.of(2026, 12, 17), merged[0].due!!.date)
     }
 
+    @Test fun twoKnotsFromOneMessageStayApart() {
+        val one = Transcript(
+            listOf(ChatLine("Dinner at Hotel Saravana Bhavan, T Nagar on 23 Dec at 8 pm. Call Ravi 98840 12345.", null, at(19, 12))),
+            now = at(19, 12), appLabel = "Shell", chatTitle = null, isChat = false,
+        )
+        fun d(type: String, title: String) = Reading.draft(one, ModelKnot(1, type, "you_owe", title, null, "23 Dec 8 pm", null, null, null), emptyList(), "test", 1)!!
+        val dinner = d("event", "Dinner at Saravana Bhavan")
+        val call = d("task", "Call Ravi")
+        assertEquals(2, Same.mergeInto(listOf(dinner), call).size)
+        // the model saying the same thing twice still folds into one
+        assertEquals(1, Same.mergeInto(listOf(dinner), d("event", "Dinner at Saravana Bhavan T Nagar")).size)
+    }
+
     @Test fun differentRecordsStayApart() {
         val dbms = draft(mk(1, "task", "you_owe", "Submit DBMS record", "naalaiku 10am"))
         val os = draft(mk(3, "task", "you_owe", "Submit OS record", "Monday"))

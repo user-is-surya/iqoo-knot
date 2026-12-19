@@ -37,8 +37,10 @@ object PrivateKnots {
 
     /** Ask for the fingerprint or screen lock; [done] gets true when unlocked. */
     fun unlock(context: Context, done: (Boolean) -> Unit) {
-        val activity = context.findActivity()
-        if (activity == null || !canLock(context)) { unlockedAt = System.currentTimeMillis(); done(true); return }
+        // no screen lock at all: nothing to unlock with, so nothing is locked
+        if (!canLock(context)) { unlockedAt = System.currentTimeMillis(); done(true); return }
+        // a lock exists but there's no screen to ask on: stay locked, never open by default
+        val activity = context.findActivity() ?: run { done(false); return }
         val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                 unlockedAt = System.currentTimeMillis(); done(true)

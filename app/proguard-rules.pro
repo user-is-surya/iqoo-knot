@@ -40,3 +40,8 @@
 -dontwarn kotlin.reflect.jvm.internal.**
 -dontwarn javax.annotation.**
 -dontwarn org.jetbrains.annotations.**
+
+# ML Kit finds its pieces through Firebase component registrars listed in the manifest and builds
+# them by reflection with a no-arg constructor. R8 full mode drops that constructor unless it's kept.
+-keep class * implements com.google.firebase.components.ComponentRegistrar { public <init>(); }
+-keep class com.google.mlkit.**.*Registrar { public <init>(); }

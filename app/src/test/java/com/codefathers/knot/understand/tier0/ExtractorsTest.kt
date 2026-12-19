@@ -72,6 +72,15 @@ class ExtractorsTest {
         assertTrue(e.contains(Kind.Phone to "+91 98765 43210"))
     }
 
+    @Test fun wifiPasswordWithoutColon() {
+        val e = kinds("Rahul home wifi: Rahul_Home_5G password mango@1234")
+        assertTrue(e.toString(), e.contains(Kind.WifiName to "Rahul_Home_5G"))
+        assertTrue(e.toString(), e.contains(Kind.WifiPassword to "mango@1234"))
+        // a plain word after "password" isn't a password
+        val reset = kinds("wifi password reset tomorrow by the warden")
+        assertTrue(reset.toString(), reset.none { it.first == Kind.WifiPassword })
+    }
+
     @Test fun wifi() {
         val e = kinds("rahul home wifi name: Rahul_5G password: chai@1234")
         assertTrue(e.toString(), e.contains(Kind.WifiName to "Rahul_5G"))

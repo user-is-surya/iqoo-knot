@@ -28,8 +28,14 @@ object Same {
         if (!compatible(a.type, b.type)) return 0.0
         // "Arjun owes 300" and "Priya owes 300" are two knots, however alike the words
         if (a.counterparty != null && b.counterparty != null && !a.counterparty.equals(b.counterparty, ignoreCase = true)) return 0.0
-        val j = jaccard(words(a.title + " " + a.text), words(b.title + " " + b.text))
         val tj = jaccard(words(a.title), words(b.title))
+        // Two knots read out of one message share all of its words, so only their titles can
+        // tell them apart ("Dinner at Saravana Bhavan" and "Call Ravi" from the same text).
+        if (a.sourceIndex == b.sourceIndex && a.text == b.text) {
+            val sameDay = a.due != null && b.due != null && a.due.date == b.due.date
+            return (tj + if (sameDay && tj >= 0.25) 0.2 else 0.0).coerceIn(0.0, 1.0)
+        }
+        val j = jaccard(words(a.title + " " + a.text), words(b.title + " " + b.text))
         val sameDay = a.due != null && b.due != null && a.due.date == b.due.date
         val clash = a.due != null && b.due != null && a.due.date != b.due.date
         var s = maxOf(j, tj)

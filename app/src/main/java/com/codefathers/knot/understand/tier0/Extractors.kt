@@ -51,6 +51,8 @@ object Extractors {
         if (WIFI_CONTEXT.containsMatchIn(text)) {
             for (m in WIFI_NAME.findAll(text)) addGroup(m, 1, Entity.Kind.WifiName)
             for (m in WIFI_PASS.findAll(text)) addGroup(m, 1, Entity.Kind.WifiPassword)
+            // "password mango@1234", no "is" or ":" in between: only when it looks like a password
+            if (out.none { it.kind == Entity.Kind.WifiPassword }) for (m in WIFI_PASS_BARE.findAll(text)) addGroup(m, 1, Entity.Kind.WifiPassword)
         }
         for (m in MONEY_BEFORE.findAll(text)) if (free(m.range)) money(m.groupValues[1], m)?.let(::add)
         for (m in MONEY_AFTER.findAll(text)) if (free(m.range)) money(m.groupValues[1], m)?.let(::add)
@@ -120,5 +122,6 @@ object Extractors {
     private val WIFI_QR = Regex("WIFI:(?:[^;]*;)*?S:([^;]+);(?:[^;]*;)*?(?:P:([^;]*);)?")
     private val WIFI_CONTEXT = Regex("wi-?fi|ssid|hotspot|network", RegexOption.IGNORE_CASE)
     private val WIFI_NAME = Regex("(?:ssid|wi-?fi(?:\\s*name)?|network(?:\\s*name)?)\\s*(?:is|:|-|=)\\s*\"?([^\\s\",]{2,32})", RegexOption.IGNORE_CASE)
+    private val WIFI_PASS_BARE = Regex("(?:password|passwd|pwd|pass)\\s+\"?((?=[^\\s\",]*[\\d@#$%&*!_])[^\\s\",]{4,63})", RegexOption.IGNORE_CASE)
     private val WIFI_PASS = Regex("(?:password|passwd|pwd|pass(?:word)?|key)\\s*(?:is|:|-|=)\\s*\"?([^\\s\",]{4,63})", RegexOption.IGNORE_CASE)
 }
