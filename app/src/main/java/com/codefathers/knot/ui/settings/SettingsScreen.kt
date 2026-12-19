@@ -110,9 +110,6 @@ fun SettingsScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, onFeatureN
                             Text(f.title, style = MaterialTheme.typography.titleMedium)
                             Text(f.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (f == Feature.PromiseSpotter && enabled) TextButton(onClick = { onOpen("spot") }) { Text("Pick apps") }
-                            if (f == Feature.RightPlace && enabled && !com.codefathers.knot.act.place.RightPlace.serviceOn(context)) {
-                                TextButton(onClick = { com.codefathers.knot.act.place.RightPlace.openSettings(context) }) { Text("Turn on \"Knot right place\" in Accessibility") }
-                            }
                         }
                         Spacer(Modifier.width(12.dp))
                         Switch(
@@ -129,7 +126,6 @@ fun SettingsScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, onFeatureN
                                     androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECEIVE_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED
                                 ) askSms.launch(android.Manifest.permission.RECEIVE_SMS)
                                 if (want && f == Feature.PromiseSpotter) onOpen("spot")
-                                if (want && f == Feature.RightPlace && !com.codefathers.knot.act.place.RightPlace.serviceOn(context)) com.codefathers.knot.act.place.RightPlace.openSettings(context)
                                 if (want) onFeatureNeedsSetup(f)
                             },
                             colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary),

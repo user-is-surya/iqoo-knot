@@ -156,20 +156,6 @@
         <receiver android:name=".promise.CountdownReceiver" android:exported="false" />
         <receiver android:name=".promise.LeaveByReceiver" android:exported="false" />
 
-        <!-- Right-place nudge: told only which app came to the front, never what's on screen -->
-        <service
-            android:name=".act.place.RightPlaceService"
-            android:exported="false"
-            android:label="@string/place_label"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/right_place_service" />
-        </service>
-        <receiver android:name=".act.place.RightPlaceMuteReceiver" android:exported="false" />
 
         <!-- Home-screen widget: today's dues -->
         <receiver
