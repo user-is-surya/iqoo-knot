@@ -40,7 +40,10 @@ fun EnglishVersion(text: String) {
     var busy by remember(text) { mutableStateOf(false) }
     Column(Modifier.animateContentSize()) {
         when {
-            english != null -> Text(english!!, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            english != null -> Column {
+                Text("In English", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(english!!, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             else -> TextButton(onClick = {
                 busy = true
                 scope.launch {
