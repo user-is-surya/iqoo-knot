@@ -114,6 +114,11 @@ object Ask {
         if (Regex("\\b(pnr|ref|reference|order|upi|ifsc|gst|id|number)\\b").containsMatchIn(l) && refs.isNotEmpty()) {
             return AskAnswer(top.refList.filter { it.first != "WifiPassword" }.joinToString(", ") { "${label(it.first)} ${it.second}" } + ".", listOf(top), true)
         }
+        // already kept: say so, not the old due date
+        if (top.status == Status.Done && Regex("\\b(when|eppo|epo|kab|date|time|day|back|came|vandh|aaya|wapas)").containsMatchIn(l)) {
+            val on = top.doneAt?.let { " on " + fmtDay(localOf(it).toLocalDate()) } ?: ""
+            return AskAnswer("${top.title}: done$on" + (top.untieNote?.let { " ($it)" } ?: "") + ".", listOf(top), true)
+        }
         if (Regex("\\b(when|eppo|epo|kab|date|time|day)\\b").containsMatchIn(l) && top.dueAt != null) {
             val d = localOf(top.dueAt)
             return AskAnswer("${top.title}: ${fmtDay(d.toLocalDate())}${if (top.dueHasTime) ", " + fmtTime(d.toLocalTime()) else ""}" +
