@@ -319,6 +319,10 @@ object KnotAgent {
     }
 
     private const val MAX_PILOT_STEPS = 40
+    private val BROWSERS = setOf(
+        "com.android.chrome", "com.chrome.beta", "com.sec.android.app.sbrowser", "org.mozilla.firefox", "com.microsoft.emmx",
+        "com.brave.browser", "com.opera.browser", "com.vivo.browser", "com.heytap.browser", "com.mi.globalbrowser",
+    )
     private const val YOUR_TURN_MS = 5 * 60_000L
 
     private fun stopPilot(title: String, how: String) {
@@ -397,7 +401,10 @@ object KnotAgent {
         val out = ArrayList<UiNode>(); val targets = HashMap<Int, AccessibilityNodeInfo>()
         val claimed = HashSet<AccessibilityNodeInfo>()
         var lastText = ""
-        for (n in flat(root)) {
+        // in a browser, only the page counts: never the address bar, tabs or the browser's own menus
+        val all = flat(root)
+        val page = if (root.packageName?.toString() in BROWSERS) all.firstOrNull { it.className?.contains("WebView") == true }?.let { flat(it) } else null
+        for (n in page ?: all) {
             if (!n.isVisibleToUser) continue
             val own = label(n)
             val hint = n.hintText?.toString()?.trim().orEmpty()

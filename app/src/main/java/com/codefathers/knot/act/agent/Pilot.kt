@@ -108,6 +108,8 @@ object Pilot {
 
     private fun cancelStep(screen: List<UiNode>, tapped: Set<String>): Move? {
         val all = screen.joinToString(" ") { it.words }.lowercase()
+        if (screen.any { it.editable && it.password } || LOGIN_WALL.containsMatchIn(all) && screen.any { it.editable })
+            return Move.YourTurn("Log in here first. I'll carry on to the cancel button after.")
         if (NO_SUBS.containsMatchIn(all) && screen.none { CANCEL_FINAL.containsMatchIn(it.words.lowercase()) })
             return Move.Done("Nothing to cancel here: no subscription on this account. If you pay for it somewhere else (the website, your UPI autopay), cancel it there.")
         val buttons = screen.filter { it.clickable && it.words.isNotBlank() }
@@ -158,6 +160,8 @@ object Pilot {
         Regex("\"tap\"\\s*:\\s*(\\d+)").find(r)?.let { m ->
             val n = screen.firstOrNull { it.id == m.groupValues[1].toInt() } ?: return null
             if (!n.clickable || n.editable || isFinal(n.words) || SOCIAL.containsMatchIn(n.words.lowercase()) || n.key() in tapped) return null
+            // long labels are usually app or browser furniture ("Signed in as ... Opens settings"), not a step
+            if (n.words.length > 40 || FURNITURE.containsMatchIn(n.words.lowercase())) return null
             return Move.Tap(n.id, "Opening \"${n.words}\"")
         }
         if (Regex("\"scroll\"\\s*:\\s*true").containsMatchIn(r)) return Move.Scroll()
@@ -205,6 +209,8 @@ object Pilot {
         "manage (?:subscription|membership|plan)", "^subscriptions?$", "^membership", "^your (?:plan|membership|subscription)", "^plan", "^payments? (?:and|&) subscriptions",
         "^account$", "^your account$", "^my account$", "^profile$", "^settings$", "^manage$", "prime", "^premium",
     )
+    private val LOGIN_WALL = Regex("log ?in to (?:continue|your account)|sign ?in to (?:continue|your account)|email (?:address )?or username|enter your password")
+    private val FURNITURE = Regex("settings|homepage|home page|new tab|bookmark|tabs|menu|more options|navigate up|share|translate|download|signed in as|switch account")
     private val NO_SUBS = Regex("discover subscriptions|no (?:active )?subscriptions|you (?:don'?t|do not) have any (?:active )?subscriptions|no active plan|you'?re not subscribed")
     private val DONE_WORDS = Regex("welcome|you'?re in|account (?:is )?created|home|for you|search|library|your orders")
 }

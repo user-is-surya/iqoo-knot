@@ -106,13 +106,25 @@ class PilotTest {
         assertNull(Pilot.next(s, Goal.SignUp, me, tapped + Pilot.SCROLL_KEY))
     }
 
+    @Test fun gemmaCantTapBrowserFurniture() {
+        val s = listOf(btn(0, "Open the homepage"), btn(1, "Signed in as Surya B. Opens settings."), btn(2, "Account"))
+        assertNull(Pilot.parse("{\"tap\": 0}", s, emptySet()))
+        assertNull(Pilot.parse("{\"tap\": 1}", s, emptySet()))
+        assertEquals(2, (Pilot.parse("{\"tap\": 2}", s, emptySet()) as Move.Tap).id)
+    }
+
+    @Test fun cancelBehindLoginIsYourTurn() {
+        val s = listOf(UiNode(0, text = "Log in to Spotify"), box(1, "Email or username"), box(2, "Password", password = true), btn(3, "Log In"))
+        assertTrue(Pilot.next(s, Goal.Cancel, me) is Move.YourTurn)
+    }
+
     @Test fun cancelWithNoSubscriptionsIsDone() {
         val play = listOf(btn(0, "Navigate up"), UiNode(1, text = "Discover subscriptions"), UiNode(2, text = "You can sign up for subscriptions in your favourite apps"))
         assertTrue(Pilot.next(play, Goal.Cancel, me) is Move.Done)
     }
 
     @Test fun gemmaCantTapFinalOrSocial() {
-        val s = listOf(btn(0, "Continue with Google"), btn(1, "Create account"), btn(2, "More options"))
+        val s = listOf(btn(0, "Continue with Google"), btn(1, "Create account"), btn(2, "Your plan"))
         assertNull(Pilot.parse("{\"tap\": 0}", s, emptySet()))
         assertNull(Pilot.parse("{\"tap\": 1}", s, emptySet()))
         assertNull(Pilot.parse("{\"tap\": 9}", s, emptySet()))
