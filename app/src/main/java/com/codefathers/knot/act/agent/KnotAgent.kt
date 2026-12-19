@@ -267,8 +267,8 @@ object KnotAgent {
                     when (move) {
                         is Move.Fill -> {
                             val box = targets[move.id]
-                            if (box == null || box.isPassword || !typeInto(box, move.value)) { tapped += "fill:${move.id}" }
-                            else Lab.logAsync("agent", null, title, "typed your ${move.slot.label}")
+                            tapped += Pilot.filledKey(move.slot)
+                            if (box != null && !box.isPassword && typeInto(box, move.value)) Lab.logAsync("agent", null, title, "typed your ${move.slot.label}")
                         }
                         is Move.Tap -> {
                             val n = targets[move.id]
@@ -278,7 +278,10 @@ object KnotAgent {
                             }
                             delay(900)
                         }
-                        is Move.Scroll -> { scrollForward(svc); delay(500) }
+                        is Move.Scroll -> {
+                            scrollForward(svc); delay(600)
+                            if (Pilot.signature(snapshot(svc).first) == sig) tapped += Pilot.SCROLL_KEY
+                        }
                         is Move.YourTurn -> {
                             val target = move.id?.let { targets[it] }
                             val r = Rect().also { target?.getBoundsInScreen(it) }
@@ -287,7 +290,7 @@ object KnotAgent {
                             Lab.logAsync("agent", null, title, "your turn: ${move.why}")
                             val carried = waitForYou(svc, ov, move.why, if (!r.isEmpty) r else null, sig)
                             if (!carried) { stopPilot(title, "left with you"); onFinish(false); return@launch }
-                            tapped.clear(); stuck = 0; lastSig = ""
+                            tapped.removeAll { !it.startsWith("slot:") }; stuck = 0; lastSig = ""
                             if (goal == Goal.Cancel) {
                                 ov.done("Over to you. Tell me in Knot if it's cancelled and I'll untie the knot.")
                                 onFinish(true); return@launch

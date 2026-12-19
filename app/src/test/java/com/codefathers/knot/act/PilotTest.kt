@@ -85,6 +85,18 @@ class PilotTest {
         assertTrue(m is Move.YourTurn); assertEquals(2, (m as Move.YourTurn).id)
     }
 
+    @Test fun noDoubleTypingAndScrollsForMore() {
+        val s = listOf(box(1, "Name", text = "Surya B"), box(2, "Email"))
+        val tapped = setOf(Pilot.filledKey(Slot.Name), Pilot.filledKey(Slot.Email))
+        assertTrue(Pilot.next(s, Goal.SignUp, me, tapped) is Move.Scroll)
+        assertNull(Pilot.next(s, Goal.SignUp, me, tapped + Pilot.SCROLL_KEY))
+    }
+
+    @Test fun cancelWithNoSubscriptionsIsDone() {
+        val play = listOf(btn(0, "Navigate up"), UiNode(1, text = "Discover subscriptions"), UiNode(2, text = "You can sign up for subscriptions in your favourite apps"))
+        assertTrue(Pilot.next(play, Goal.Cancel, me) is Move.Done)
+    }
+
     @Test fun gemmaCantTapFinalOrSocial() {
         val s = listOf(btn(0, "Continue with Google"), btn(1, "Create account"), btn(2, "More options"))
         assertNull(Pilot.parse("{\"tap\": 0}", s, emptySet()))

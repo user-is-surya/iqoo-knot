@@ -67,6 +67,8 @@ object Pilot {
             if (!b.empty) continue
             val slot = b.slot ?: continue
             if (slot == Slot.Blocked) continue
+            // the screen read lags right after typing: don't type the same thing twice
+            if (filledKey(slot) in tapped) continue
             if (goal == Goal.LogIn && slot !in LOGIN_SLOTS) continue
             val value = valueFor(slot, persona, b) ?: continue
             return Move.Fill(b.id, slot, value, "Typing your ${slot.label}")
@@ -92,6 +94,8 @@ object Pilot {
         if (typed) {
             buttons.firstOrNull { isFinal(it.words) }?.let { return Move.YourTurn("All filled. Check it and press \"${it.words}\" yourself.", it.id) }
             buttons.firstOrNull { NEXT.matches(it.words.trim().lowercase()) && it.key() !in tapped }?.let { return Move.Tap(it.id, "Going to the next step") }
+            // the rest of the form (and its final button) is further down
+            if (SCROLL_KEY !in tapped) return Move.Scroll("Looking further down the form")
             return null
         }
         // 5. an untouched screen: find the way in
@@ -103,6 +107,9 @@ object Pilot {
     }
 
     private fun cancelStep(screen: List<UiNode>, tapped: Set<String>): Move? {
+        val all = screen.joinToString(" ") { it.words }.lowercase()
+        if (NO_SUBS.containsMatchIn(all) && screen.none { CANCEL_FINAL.containsMatchIn(it.words.lowercase()) })
+            return Move.Done("Nothing to cancel here: no subscription on this account. If you pay for it somewhere else (the website, your UPI autopay), cancel it there.")
         val buttons = screen.filter { it.clickable && it.words.isNotBlank() }
         buttons.firstOrNull { CANCEL_FINAL.containsMatchIn(it.words.lowercase()) }
             ?.let { return Move.YourTurn("Here it is. Press \"${it.words}\" yourself if you want out.", it.id) }
@@ -164,6 +171,11 @@ object Pilot {
 
     fun UiNode.key() = words.lowercase().trim()
 
+    fun filledKey(slot: Slot) = "slot:${slot.name}"
+
+    /** Set by the runner when a scroll didn't move the screen: stop offering to scroll. */
+    const val SCROLL_KEY = "scroll:end"
+
     private fun rx(vararg p: String) = p.map { Regex(it) }
 
     private val LOGIN_SLOTS = setOf(Slot.Email, Slot.Phone)
@@ -189,5 +201,6 @@ object Pilot {
         "manage (?:subscription|membership|plan)", "^subscriptions?$", "^membership", "^your (?:plan|membership|subscription)", "^plan", "^payments? (?:and|&) subscriptions",
         "^account$", "^your account$", "^my account$", "^profile$", "^settings$", "^manage$", "prime", "^premium",
     )
+    private val NO_SUBS = Regex("discover subscriptions|no (?:active )?subscriptions|you (?:don'?t|do not) have any (?:active )?subscriptions|no active plan|you'?re not subscribed")
     private val DONE_WORDS = Regex("welcome|you'?re in|account (?:is )?created|home|for you|search|library|your orders")
 }
