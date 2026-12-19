@@ -232,7 +232,7 @@ fun LabScreen(onBack: () -> Unit) {
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = {
+                Button(colors = com.codefathers.knot.ui.components.ctaColors(), onClick = {
                     benching = true; bench = "Running 3 reads…"
                     scope.launch {
                         bench = benchmark(context)

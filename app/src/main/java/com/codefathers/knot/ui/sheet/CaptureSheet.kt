@@ -509,7 +509,7 @@ private fun StatusLine(status: ReadStatus, shown: Int, tiedCount: Int) {
                 is ReadStatus.Loading -> "Getting Knot's reader ready on this phone…"
                 is ReadStatus.Done -> "Read on this phone in %.1f s".format(status.seconds) + tiedText
                 is ReadStatus.Failed -> "Quick read only. The on-phone reader didn't answer.$tiedText"
-                ReadStatus.NoModel -> "Quick read only. Get the on-phone reader in Settings for fuller cards.$tiedText"
+                ReadStatus.NoModel -> "Quick read only. The on-phone reader isn't ready, so these come from Knot's rules.$tiedText"
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

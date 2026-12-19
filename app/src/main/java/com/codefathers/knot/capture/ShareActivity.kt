@@ -48,7 +48,8 @@ class ShareActivity : ComponentActivity() {
             val text = listOfNotNull(subject?.takeIf { it.isNotBlank() && !body.contains(it) }, body).joinToString("\n")
             Log.i(ProcessTextActivity.TAG, "mode=Share from=$pkg len=${text.length}")
             // picked "Do" in the share sheet's direct-share row: open the Do sheet instead
-            val viaDo = intent.getStringExtra(Intent.EXTRA_SHORTCUT_ID) == ShareTargets.DO
+            val viaDo = intent.getStringExtra(Intent.EXTRA_SHORTCUT_ID) == ShareTargets.DO ||
+                intent.component?.className?.endsWith(".ShareDo") == true
             capture = Capture(if (viaDo) CaptureMode.Do else CaptureMode.Remember, text, true, pkg, label, now)
         } else {
             Log.i(ProcessTextActivity.TAG, "mode=Share from=$pkg files=${uris.size} type=${intent.type}")

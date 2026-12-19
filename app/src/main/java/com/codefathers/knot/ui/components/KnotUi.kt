@@ -316,6 +316,26 @@ fun RowDivider() = HorizontalDivider(Modifier.padding(start = Space.l), thicknes
 fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     val view = LocalView.current
+    // big text (font scale 1.4x and up): options wrap as pills instead of getting cut off
+    if (androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.4f) {
+        androidx.compose.foundation.layout.FlowRow(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (o in options) {
+                val on = o == selected
+                Text(
+                    label(o),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (on) cs.inverseOnSurface else cs.onSurface,
+                    modifier = Modifier
+                        .background(if (on) cs.inverseSurface else cs.surfaceContainerHigh, RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Tab) { if (!on) { Haptics.tick(view); onSelect(o) } }
+                        .semantics { this.selected = on }
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                )
+            }
+        }
+        return
+    }
     Row(
         modifier.fillMaxWidth().background(cs.surfaceContainerHigh, RoundedCornerShape(14.dp)).padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -327,7 +347,7 @@ fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onSelect:
             Box(
                 Modifier
                     .weight(label(o).length + 6f)
-                    .heightIn(min = 44.dp)
+                    .heightIn(min = 48.dp)
                     .background(bg, RoundedCornerShape(11.dp))
                     .clickable(role = Role.Tab) { if (!on) { Haptics.tick(view); onSelect(o) } }
                     .semantics { this.selected = on },
@@ -394,3 +414,20 @@ fun BackButton(onBack: () -> Unit) {
         KnotIcon(KnotIcons.Back, "Back")
     }
 }
+
+/** The card surface on its own (no padding), for cards that lay out their own content. */
+@Composable
+fun CardSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val look = Brand.look
+    Surface(
+        color = if (look.outlinedCards) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = Radii.card,
+        border = if (look.outlinedCards) BorderStroke(1.dp, look.hairline) else null,
+        modifier = modifier,
+        content = content,
+    )
+}
+
+/** Brand red with white text for any plain Button that isn't a KnotButton yet (both themes, >= 4.5:1). */
+@Composable
+fun ctaColors() = ButtonDefaults.buttonColors(containerColor = Brand.look.cta, contentColor = Color.White)

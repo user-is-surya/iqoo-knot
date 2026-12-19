@@ -92,7 +92,7 @@ fun FillScreen(onBack: () -> Unit) {
                 )
             }
             item {
-                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth()) {
+                com.codefathers.knot.ui.components.CardSurface(modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(if (on) "Knot Fill is on" else "Knot Fill is off", style = MaterialTheme.typography.titleMedium)
@@ -102,7 +102,7 @@ fun FillScreen(onBack: () -> Unit) {
                             )
                         }
                         Spacer(Modifier.width(12.dp))
-                        if (!on) Button(onClick = { askForFill(context) }) { Text("Turn on") }
+                        if (!on) Button(colors = com.codefathers.knot.ui.components.ctaColors(), onClick = { askForFill(context) }) { Text("Turn on") }
                     }
                 }
             }
@@ -141,7 +141,7 @@ fun FillScreen(onBack: () -> Unit) {
                 }
             }
             item {
-                Button(
+                Button(colors = com.codefathers.knot.ui.components.ctaColors(), 
                     onClick = {
                         val clean = all.map { it.trimmed() }.filter { !it.isEmpty || it.label in Personas.STARTERS.take(1) }.ifEmpty { listOf(Profile()) }
                         ProfileStore.saveAll(context, clean); savedAll = clean; all = clean; idx = idx.coerceAtMost(clean.size - 1); savedNote = true
@@ -158,7 +158,7 @@ fun FillScreen(onBack: () -> Unit) {
                             "Knot reads Demo Shop's sign-up form and fills it as ${p.label}, step by step, with Stop and Take over on screen. It leaves the password, \"I agree\" and Create account to you. Same pilot as Spotify or Netflix, but nothing leaves the phone.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Button(
+                        Button(colors = com.codefathers.knot.ui.components.ctaColors(), 
                             onClick = {
                                 com.codefathers.knot.act.agent.KnotAgent.pilot(
                                     context, com.codefathers.knot.act.agent.Goal.SignUp, "Demo Shop", p,

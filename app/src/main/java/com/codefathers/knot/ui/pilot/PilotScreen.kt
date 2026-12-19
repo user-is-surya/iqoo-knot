@@ -135,7 +135,7 @@ fun PilotScreen(onBack: () -> Unit, start: String? = null, onEditPersonas: () ->
                 }
             }
             if (goal == Goal.SignUp) item {
-                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth()) {
+                com.codefathers.knot.ui.components.CardSurface(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {

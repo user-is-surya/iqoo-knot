@@ -28,7 +28,7 @@ fun WidgetPinRow() {
     val manager = remember { AppWidgetManager.getInstance(context) }
     val canPin = remember { manager.isRequestPinAppWidgetSupported }
     val placed = remember { TodayWidget.ids(context).isNotEmpty() }
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth()) {
+    com.codefathers.knot.ui.components.CardSurface(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Today widget", style = MaterialTheme.typography.titleMedium)
@@ -43,10 +43,7 @@ fun WidgetPinRow() {
             }
             if (canPin && !placed) {
                 Spacer(Modifier.width(12.dp))
-                OutlinedButton(
-                    onClick = { manager.requestPinAppWidget(ComponentName(context, TodayWidget::class.java), null, null) },
-                    shape = RoundedCornerShape(14.dp),
-                ) { Text("Add") }
+                com.codefathers.knot.ui.components.KnotButton("Add", { manager.requestPinAppWidget(ComponentName(context, TodayWidget::class.java), null, null) }, kind = com.codefathers.knot.ui.components.ButtonKind.Secondary)
             }
         }
     }

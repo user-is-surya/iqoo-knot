@@ -108,7 +108,7 @@ fun ElderSettingsCard() {
     var missing by remember { mutableStateOf<SpeakLang?>(null) }
     fun update(p: ElderPrefs) = Elder.set(context, p)
 
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth()) {
+    com.codefathers.knot.ui.components.CardSurface(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

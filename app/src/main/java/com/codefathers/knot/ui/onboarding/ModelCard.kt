@@ -34,7 +34,7 @@ fun ModelCard() {
     val model = remember(progress?.state) { Gemma.candidates(context).firstOrNull() }
     val gb = ModelDownload.totalBytes(missing) / 1e9
 
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth()) {
+    com.codefathers.knot.ui.components.CardSurface(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val p = progress
             when {
@@ -69,7 +69,7 @@ fun ModelCard() {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { ModelDownload.start(context) }, shape = RoundedCornerShape(14.dp)) { Text("Get it on Wi-Fi") }
+                        Button(colors = com.codefathers.knot.ui.components.ctaColors(), onClick = { ModelDownload.start(context) }, shape = RoundedCornerShape(14.dp)) { Text("Get it on Wi-Fi") }
                         TextButton(onClick = { ModelDownload.start(context, allowMobileData = true) }) { Text("Use mobile data") }
                     }
                 }

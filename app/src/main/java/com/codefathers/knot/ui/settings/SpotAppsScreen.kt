@@ -61,17 +61,17 @@ fun SpotAppsScreen(onBack: () -> Unit) {
                     modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
                 )
                 if (!allowed) {
-                    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth()) {
+                    com.codefathers.knot.ui.components.CardSurface(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
                             Text("Let Knot see notifications", style = MaterialTheme.typography.titleMedium)
                             Text("Android asks once. You can take it back any time.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = { runCatching { context.startActivity(KnotNotificationListener.settingsIntent(context)) } }, modifier = Modifier.padding(top = 8.dp)) { Text("Allow") }
+                            Button(colors = com.codefathers.knot.ui.components.ctaColors(), onClick = { runCatching { context.startActivity(KnotNotificationListener.settingsIntent(context)) } }, modifier = Modifier.padding(top = 8.dp)) { Text("Allow") }
                         }
                     }
                 }
             }
             items(apps, key = { it.first }) { (pkg, label) ->
-                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth()) {
+                com.codefathers.knot.ui.components.CardSurface(modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                         Switch(checked = pkg in picked, onCheckedChange = { on ->

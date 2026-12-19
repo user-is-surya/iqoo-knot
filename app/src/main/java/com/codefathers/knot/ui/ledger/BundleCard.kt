@@ -119,7 +119,7 @@ fun BundleCard(k: Knot) {
                 }
             }
             val n = picked.size
-            Button(
+            Button(colors = com.codefathers.knot.ui.components.ctaColors(), 
                 onClick = {
                     val run = Bundles.order(steps.filter { it in picked })
                     done = 0

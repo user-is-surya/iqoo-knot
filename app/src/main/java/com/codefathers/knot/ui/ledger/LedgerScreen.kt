@@ -204,9 +204,10 @@ private fun Header(owed: List<Knot>, owe: List<Knot>, onSettings: () -> Unit) {
         val bannerBg = if (look.banner) cs.inverseSurface else Color.Transparent
         val onBanner = if (look.banner) cs.inverseOnSurface else cs.onSurface
         val muted = if (look.banner) cs.inverseOnSurface.copy(alpha = 0.72f) else cs.onSurfaceVariant
-        Row(
+        androidx.compose.foundation.layout.FlowRow(
             Modifier.fillMaxWidth().background(bannerBg, Radii.card).padding(if (look.banner) 18.dp else 0.dp).semantics(mergeDescendants = true) {},
             horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column {
                 Text(if (owedMoney > 0) rupees(owedMoney) else "${owed.size}", style = MaterialTheme.typography.displaySmall, color = if (owed.isEmpty()) muted else cs.tertiary.takeIf { !look.banner } ?: Color(0xFF6FD39A))
