@@ -83,11 +83,12 @@ import kotlinx.coroutines.withContext
 private enum class Tab(val label: String) { Owed("Owed to you"), Owe("You owe"), Saved("Saved") }
 
 @Composable
-fun LedgerScreen(openId: Long? = null, onOpened: () -> Unit = {}, onSettings: () -> Unit = {}, onAsk: () -> Unit = {}) {
+fun LedgerScreen(openId: Long? = null, onOpened: () -> Unit = {}, onSettings: () -> Unit = {}, onAsk: () -> Unit = {}, onPilot: () -> Unit = {}) {
     val repo by produceState<KnotRepository?>(null) { value = withContext(Dispatchers.IO) { KnotApp.instance.repository } }
     val owed by remember(repo) { repo?.ledger(Direction.OwedToYou) ?: flowOf(emptyList()) }.collectAsState(emptyList())
     val owe by remember(repo) { repo?.ledger(Direction.YouOwe) ?: flowOf(emptyList()) }.collectAsState(emptyList())
     val saved by remember(repo) { repo?.saved() ?: flowOf(emptyList()) }.collectAsState(emptyList())
+    val renewals by remember(repo) { repo?.renewals() ?: flowOf(emptyList()) }.collectAsState(emptyList())
 
     var tab by rememberSaveable { mutableStateOf(Tab.Owed) }
     var open by remember { mutableStateOf<Knot?>(null) }
@@ -116,6 +117,8 @@ fun LedgerScreen(openId: Long? = null, onOpened: () -> Unit = {}, onSettings: ()
                     Text("Ask Knot: \"rahul wifi password?\"", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                 }
             }
+            item { PilotCard(onPilot) }
+            item { SubscriptionsStrip(com.codefathers.knot.promise.Trials.totals(renewals)) { k -> open = k } }
             item { SweepCard(repo) }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)) {
@@ -131,6 +134,23 @@ fun LedgerScreen(openId: Long? = null, onOpened: () -> Unit = {}, onSettings: ()
                 items(list, key = { it.id }) { k -> KnotRow(k) { open = k } }
             }
         }
+    }
+
+    com.codefathers.knot.promise.Trials.askCancelled.value?.let { id ->
+        val k = renewals.firstOrNull { it.id == id }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { com.codefathers.knot.promise.Trials.askCancelled.value = null },
+            title = { Text("Did you cancel ${k?.counterparty ?: "it"}?") },
+            text = { Text(k?.amountPaise?.let { "Then Knot unties it and counts ₹${"%,d".format(it / 100)} a month saved." } ?: "Then Knot unties the knot.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    com.codefathers.knot.promise.Trials.askCancelled.value = null
+                    scope.launch(Dispatchers.IO) { repo?.let { com.codefathers.knot.promise.Trials.markCancelled(it, id) } }
+                }) { Text("Yes, cancelled") }
+            },
+            dismissButton = { TextButton(onClick = { com.codefathers.knot.promise.Trials.askCancelled.value = null }) { Text("Not yet") } },
+        )
     }
 
     open?.let { first ->
@@ -452,5 +472,46 @@ private fun KnotEditor(k: Knot, onCancel: () -> Unit, onSave: (Knot) -> Unit) {
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
         ) { Text("Save changes", style = MaterialTheme.typography.labelLarge) }
+    }
+}
+
+/** The hero: Knot signs you up, logs you in, or walks you to the cancel button. */
+@Composable
+private fun PilotCard(onPilot: () -> Unit) {
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(22.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onPilot),
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            Text("Get in, get out", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(
+                "Sign up on Spotify, Netflix, Amazon or any app with a persona. Knot fills it, you type the OTP, and the trial gets a knot.",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+    }
+}
+
+/** Trials and auto-renewals: what's coming due a month, and what cancelling has saved. */
+@Composable
+private fun SubscriptionsStrip(t: com.codefathers.knot.promise.Trials.Totals, onOpen: (Knot) -> Unit) {
+    if (t.open.isEmpty() && t.cancelled == 0) return
+    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Subscriptions", style = MaterialTheme.typography.titleMedium)
+            val parts = listOfNotNull(
+                t.open.size.takeIf { it > 0 }?.let { n -> "$n running" + if (t.monthlyPaise > 0) ", ₹${"%,d".format(t.monthlyPaise / 100)}/month if kept" else "" },
+                t.savedPaise.takeIf { it > 0 }?.let { "saved ₹${"%,d".format(it / 100)}/month by cancelling" }
+                    ?: t.cancelled.takeIf { it > 0 }?.let { "$it cancelled in time" },
+            )
+            Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            for (k in t.open.take(3)) {
+                Text(
+                    "${k.counterparty ?: k.title} · ${k.dueAt?.let { com.codefathers.knot.ui.components.localOf(it).toLocalDate().let { d -> "${d.dayOfMonth} ${d.month.name.take(3).lowercase().replaceFirstChar(Char::uppercase)}" } } ?: ""}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.fillMaxWidth().clickable { onOpen(k) }.padding(top = 8.dp),
+                )
+            }
+        }
     }
 }

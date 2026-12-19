@@ -34,7 +34,9 @@ class FillPickActivity : Activity() {
         val date = intent.getBooleanArrayExtra(EXTRA_DATE) ?: BooleanArray(ids.size)
         val oneLine = intent.getBooleanArrayExtra(EXTRA_ONE_LINE) ?: BooleanArray(ids.size)
         val app = intent.getStringExtra(EXTRA_APP)
-        val profile = ProfileStore.load(this)
+        val wanted = intent.getStringExtra(EXTRA_PERSONA)
+        val all = ProfileStore.loadAll(this)
+        val profile = all.firstOrNull { it.label == wanted } ?: all.first()
 
         val presentation = RemoteViews(packageName, R.layout.fill_suggestion)
         @Suppress("DEPRECATION")
@@ -54,7 +56,7 @@ class FillPickActivity : Activity() {
             setResult(RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, builder.build()))
             val repo = (application as KnotApp).repository
             CoroutineScope(Dispatchers.IO).launch {
-                repo.log("fill", title = "Filled a form${app?.let { " in $it" } ?: ""}", detail = filled.joinToString(", "))
+                repo.log("fill", title = "Filled a form${app?.let { " in $it" } ?: ""} as ${profile.label}", detail = filled.joinToString(", "))
             }
         } else setResult(RESULT_CANCELED)
         finish()
@@ -71,5 +73,6 @@ class FillPickActivity : Activity() {
         const val EXTRA_DATE = "knot.fill.date"
         const val EXTRA_ONE_LINE = "knot.fill.oneline"
         const val EXTRA_APP = "knot.fill.app"
+        const val EXTRA_PERSONA = "knot.fill.persona"
     }
 }

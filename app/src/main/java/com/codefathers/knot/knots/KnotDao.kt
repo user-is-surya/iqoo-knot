@@ -29,6 +29,10 @@ interface KnotDao {
     fun observeOpen(direction: Direction): Flow<List<Knot>>
 
     /** Everything that isn't a promise (Wi-Fi, references, places...), newest first. */
+    /** Trials and auto-renewals, open or cancelled, for the subscriptions strip. */
+    @Query("SELECT * FROM knots WHERE type = 'Renewal' AND status != 'Dismissed' ORDER BY dueAt")
+    fun observeRenewals(): Flow<List<Knot>>
+
     @Query("SELECT * FROM knots WHERE status = 'Open' AND direction = 'None' ORDER BY createdAt DESC")
     fun observeSaved(): Flow<List<Knot>>
 

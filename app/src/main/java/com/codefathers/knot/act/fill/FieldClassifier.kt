@@ -4,6 +4,7 @@ package com.codefathers.knot.act.fill
 enum class Slot(val label: String) {
     Name("name"), FirstName("first name"), LastName("last name"), Email("email"), Phone("phone"), Dob("date of birth"),
     College("college"), Roll("roll number"), Address("address"), City("city"), State("state"), Pincode("pincode"),
+    Company("company"), JobTitle("job title"),
     /** Never filled: passwords, OTPs, PINs, card, bank, Aadhaar and PAN numbers. */
     Blocked("blocked"),
 }
@@ -43,6 +44,8 @@ object FieldClassifier {
             if (BLOCK.containsMatchIn(signal)) return Slot.Blocked
             // a parent's mobile or a guardian's email isn't yours
             if (SOMEONE_ELSE.containsMatchIn(signal)) return null
+            if (COMPANY.containsMatchIn(signal)) return Slot.Company
+            if (JOB.containsMatchIn(signal)) return Slot.JobTitle
             if (EMAIL.containsMatchIn(signal)) return Slot.Email
             if (PHONE.containsMatchIn(signal)) return Slot.Phone
             if (DOB.containsMatchIn(signal)) return Slot.Dob
@@ -79,6 +82,7 @@ object FieldClassifier {
         "addresslocality", "address-level2" -> Slot.City
         "addressregion", "address-level1" -> Slot.State
         "birthdatefull", "bday" -> Slot.Dob
+        "organization", "organization-title" -> if (h == "organization") Slot.Company else Slot.JobTitle
         else -> null
     }
 
@@ -102,7 +106,9 @@ object FieldClassifier {
     private val EMAIL = rx("e-?mail", "mail id", "\\bmail\\b")
     private val PHONE = rx("phone", "mobile", "contact ?(?:no|num|number)", "whatsapp", "\\btel\\b", "\\bcell\\b", "\\bmob\\b")
     private val DOB = rx("\\bdob\\b", "d\\.o\\.b", "date of birth", "birth ?date", "birthday", "\\bborn\\b")
-    private val SOMEONE_ELSE = rx("father", "mother", "parent", "guardian", "nominee", "spouse", "emergency", "reference", "\\buser ?name\\b", "\\blogin\\b", "\\bcompany\\b")
+    private val SOMEONE_ELSE = rx("father", "mother", "parent", "guardian", "nominee", "spouse", "emergency", "reference", "\\buser ?name\\b", "\\blogin\\b", "company (?:phone|email|address)")
+    private val COMPANY = rx("\\bcompany\\b", "organi[sz]ation", "\\bemployer\\b", "workplace", "\\bfirm\\b")
+    private val JOB = rx("job ?title", "designation", "occupation", "\\bposition\\b", "\\bprofession\\b")
     private val COLLEGE = rx("college", "universit", "institut", "\\bschool\\b")
     private val ROLL = rx("\\broll\\b", "regist(?:er|ration) ?(?:no|num|number)", "\\breg\\.? ?no\\b", "enrol+ment", "student ?id", "\\busn\\b", "admission ?(?:no|number)", "\\bprn\\b")
     private val FIRST = rx("first ?name", "given ?name", "\\bfname\\b", "\\bfirst\\b")

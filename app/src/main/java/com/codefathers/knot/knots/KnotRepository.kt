@@ -22,6 +22,7 @@ class KnotRepository(private val dao: KnotDao, private val log: ActivityDao, val
 
     fun ledger(direction: Direction): Flow<List<Knot>> = dao.observeOpen(direction)
     fun saved(): Flow<List<Knot>> = dao.observeSaved()
+    fun renewals(): Flow<List<Knot>> = dao.observeRenewals()
     fun untied(): Flow<List<Knot>> = dao.observeUntied()
     fun observe(id: Long): Flow<Knot?> = dao.observe(id)
 

@@ -41,6 +41,11 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.codefathers.knot.act.fill.Profile
 import com.codefathers.knot.act.fill.ProfileStore
+import com.codefathers.knot.act.fill.Personas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
 
 /** Is Knot the phone's autofill service? */
 fun fillIsOn(context: Context): Boolean =
@@ -58,10 +63,14 @@ fun askForFill(context: Context) {
 fun FillScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
-    val saved = remember { ProfileStore.load(context) }
-    var p by remember { mutableStateOf(saved) }
-    var on by remember { mutableStateOf(fillIsOn(context)) }
     var savedNote by remember { mutableStateOf(false) }
+    var savedAll by remember { mutableStateOf(ProfileStore.loadAll(context)) }
+    var all by remember { mutableStateOf(savedAll) }
+    var idx by remember { mutableStateOf(0) }
+    val saved = savedAll.getOrElse(idx) { Profile() }
+    val p = all.getOrElse(idx) { Profile() }
+    fun edit(n: Profile) { all = all.toMutableList().also { it[idx] = n }; savedNote = false }
+    var on by remember { mutableStateOf(fillIsOn(context)) }
     // coming back from the system picker: check again
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { on = fillIsOn(context) } }
@@ -76,7 +85,7 @@ fun FillScreen(onBack: () -> Unit) {
                 TextButton(onClick = onBack) { Text("Back") }
                 Text("Knot Fill", style = MaterialTheme.typography.headlineLarge)
                 Text(
-                    "Fills sign-up and other forms in any app from the details below. You see \"Fill with Knot\" on the form, and nothing is typed until you tap it.",
+                    "Fills sign-up and other forms in any app from the details below. Keep one persona per side of your life. On a form you see \"Fill as Personal\", \"Fill as Work\" and so on, the right one first, and nothing is typed until you tap it.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
@@ -97,24 +106,47 @@ fun FillScreen(onBack: () -> Unit) {
                     }
                 }
             }
-            item { Field("Full name", p.name) { p = p.copy(name = it) } }
-            item { Field("Email", p.email, KeyboardType.Email) { p = p.copy(email = it) } }
-            item { Field("Phone", p.phone, KeyboardType.Phone) { p = p.copy(phone = it) } }
-            item { Field("Date of birth (dd/mm/yyyy)", p.dob, KeyboardType.Number) { p = p.copy(dob = it) } }
-            item { Field("College", p.college) { p = p.copy(college = it) } }
-            item { Field("Roll / register number", p.roll) { p = p.copy(roll = it) } }
-            item { Field("Address", p.address) { p = p.copy(address = it) } }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Column(Modifier.weight(1f)) { Field("City", p.city) { p = p.copy(city = it) } }
-                    Column(Modifier.weight(1f)) { Field("State", p.state) { p = p.copy(state = it) } }
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    all.forEachIndexed { i, persona ->
+                        FilterChip(selected = i == idx, onClick = { idx = i }, label = { Text(persona.label) })
+                    }
+                    val missing = Personas.STARTERS.firstOrNull { s -> all.none { it.label.equals(s, true) } }
+                    if (missing != null) AssistChip(
+                        onClick = { all = all + Profile(label = missing); idx = all.size - 1; savedNote = false },
+                        label = { Text("+ $missing") },
+                    )
                 }
             }
-            item { Field("Pincode", p.pincode, KeyboardType.Number) { p = p.copy(pincode = it) } }
+            item { Field("Persona name", p.label) { edit(p.copy(label = it)) } }
+            item { Field("Full name", p.name) { edit(p.copy(name = it)) } }
+            item { Field("Email", p.email, KeyboardType.Email) { edit(p.copy(email = it)) } }
+            item { Field("Phone", p.phone, KeyboardType.Phone) { edit(p.copy(phone = it)) } }
+            item { Field("Date of birth (dd/mm/yyyy)", p.dob, KeyboardType.Number) { edit(p.copy(dob = it)) } }
+            item { Field("College", p.college) { edit(p.copy(college = it)) } }
+            item { Field("Roll / register number", p.roll) { edit(p.copy(roll = it)) } }
+            item { Field("Address", p.address) { edit(p.copy(address = it)) } }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) { Field("City", p.city) { edit(p.copy(city = it)) } }
+                    Column(Modifier.weight(1f)) { Field("State", p.state) { edit(p.copy(state = it)) } }
+                }
+            }
+            item { Field("Pincode", p.pincode, KeyboardType.Number) { edit(p.copy(pincode = it)) } }
+            item { Field("Company", p.company) { edit(p.copy(company = it)) } }
+            item { Field("Job title", p.jobTitle) { edit(p.copy(jobTitle = it)) } }
+            item {
+                Field("Use first in (apps or sites, comma separated)", p.apps.joinToString(", ")) {
+                    edit(p.copy(apps = it.split(',').map(String::trim).filter(String::isNotEmpty)))
+                }
+            }
             item {
                 Button(
-                    onClick = { ProfileStore.save(context, p.trimmed()); savedNote = true },
-                    enabled = p != saved || !savedNote,
+                    onClick = {
+                        val clean = all.map { it.trimmed() }.filter { !it.isEmpty || it.label in Personas.STARTERS.take(1) }.ifEmpty { listOf(Profile()) }
+                        ProfileStore.saveAll(context, clean); savedAll = clean; all = clean; idx = idx.coerceAtMost(clean.size - 1); savedNote = true
+                    },
+                    enabled = all != savedAll || !savedNote,
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                 ) { Text(if (savedNote) "Saved" else "Save") }
             }
@@ -145,8 +177,10 @@ fun FillScreen(onBack: () -> Unit) {
     }
 }
 
-private fun Profile.trimmed() = Profile(
-    name.trim(), email.trim(), phone.trim(), dob.trim(), college.trim(), roll.trim(), address.trim(), city.trim(), state.trim(), pincode.trim(),
+private fun Profile.trimmed() = copy(
+    label = label.trim().ifBlank { "Personal" }, name = name.trim(), email = email.trim(), phone = phone.trim(), dob = dob.trim(),
+    college = college.trim(), roll = roll.trim(), address = address.trim(), city = city.trim(), state = state.trim(),
+    pincode = pincode.trim(), company = company.trim(), jobTitle = jobTitle.trim(),
 )
 
 @Composable

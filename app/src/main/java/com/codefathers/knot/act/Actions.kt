@@ -69,8 +69,19 @@ data class KnotAction(
     val copy: String? = null,
     /** Knot Agent does this one step by step in the other app, stopping before the final button. */
     val agent: com.codefathers.knot.act.agent.AgentScript? = null,
+    /** Knot's pilot walks you to the cancel button of this service (never presses it). */
+    val cancel: com.codefathers.knot.act.agent.KnownService? = null,
 ) {
     fun run(ctx: Context, knotId: Long? = null, title: String? = null) {
+        if (id == "cancel_walk") {
+            val svc = cancel
+            com.codefathers.knot.act.agent.KnotAgent.pilot(
+                ctx, com.codefathers.knot.act.agent.Goal.Cancel, svc?.name ?: "this subscription",
+                com.codefathers.knot.act.fill.Profile(), pkg = null, url = intent.dataString,
+            ) { finished -> if (finished && knotId != null) com.codefathers.knot.promise.Trials.askCancelled.value = knotId }
+            com.codefathers.knot.lab.Lab.logAsync("action", knotId, title, label)
+            return
+        }
         agent?.let { com.codefathers.knot.act.agent.KnotAgent.start(ctx, it.copy(knotId = it.knotId ?: knotId)); return }
         copy?.let { Actions.copySensitive(ctx, it) }
         if (Actions.launch(ctx, if (chooser != null) Intent.createChooser(intent, chooser) else intent, id)) {
@@ -121,6 +132,10 @@ object Actions {
         }
 
         if (a.type == CardType.Renewal) {
+            val svc = com.codefathers.knot.act.agent.Services.find("${a.counterparty.orEmpty()} ${a.title} ${a.text.take(200)}")
+                ?: com.codefathers.knot.act.agent.Services.byPackage(a.sourcePackage)
+            val url = svc?.cancelUrl ?: com.codefathers.knot.act.agent.Services.playSubscriptions(svc?.pkg)
+            add(KnotAction("cancel_walk", "Walk me to cancel", Intent(Intent.ACTION_VIEW, Uri.parse(url)), cancel = svc))
             add(KnotAction("subscriptions", "Manage subscriptions", Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/account/subscriptions"))))
         }
 

@@ -207,6 +207,229 @@ object KnotAgent {
         return all.drop(at + 1).firstOrNull { it.isEditable }
     }
 
+
+    // ---------------------------------------------------------------- the pilot: any app, any screen
+
+    /** What the pilot is doing right now, for the Sign me up screen. */
+    @Volatile var pilotNote: String = ""
+        private set
+
+    /**
+     * Signs you up, logs you in, or walks you to a cancel button, on any app or site. Each step
+     * the screen is read again and [Pilot] picks the move; Gemma helps when the rules don't know.
+     * Your turn (OTP, password, captcha, a final button) outlines the spot and waits for the
+     * screen to change, then carries on by itself.
+     */
+    fun pilot(
+        context: Context,
+        goal: Goal,
+        appName: String,
+        persona: com.codefathers.knot.act.fill.Profile,
+        pkg: String?,
+        url: String?,
+        onFinish: (finished: Boolean) -> Unit = {},
+    ) {
+        val svc = KnotReaderService.active
+        if (svc == null) {
+            Toast.makeText(context, "Turn on Knot screen reading first (Settings → Set up).", Toast.LENGTH_LONG).show()
+            return
+        }
+        job?.cancel(); overlay?.remove()
+        val title = "${goal.verb.replaceFirstChar { it.uppercase() }} · $appName" + if (goal != Goal.Cancel) " as ${persona.label}" else ""
+        val ov = Overlay(svc, title, 0).also { overlay = it }
+        ov.onStop = { stopPilot(title, "stopped"); onFinish(false) }
+        ov.onTakeOver = { stopPilot(title, "taken over"); onFinish(false) }
+        Lab.logAsync("agent", null, title, "started")
+        val app = context.applicationContext
+        if (com.codefathers.knot.understand.llm.Gemma.available(app)) com.codefathers.knot.understand.llm.Gemma.warmUp(app)
+        job = scope.launch {
+            try {
+                ov.step(0, "Opening $appName")
+                if (!openTarget(svc, pkg, url)) { ov.done("Couldn't open $appName."); onFinish(false); return@launch }
+                delay(1800)
+                val tapped = HashSet<String>()
+                var lastSig = ""; var stuck = 0; var handedFinal = false; var steps = 0
+                while (steps < MAX_PILOT_STEPS) {
+                    val (nodes, targets) = snapshot(svc)
+                    if (nodes.isEmpty()) { delay(500); steps++; continue }
+                    val sig = Pilot.signature(nodes)
+                    stuck = if (sig == lastSig) stuck + 1 else 0
+                    lastSig = sig
+                    var move: Move? = if (stuck >= 2) null else Pilot.next(nodes, goal, persona, tapped)
+                    if (move == null && handedFinal && nodes.none { it.editable }) move = Move.Done(if (goal == Goal.Cancel) "Done. I'll keep the knot till you tell me it's cancelled." else "You're in.")
+                    if (move == null) move = askGemma(app, goal, appName, nodes, tapped)
+                    if (move == null) move = Move.YourTurn("I'm not sure what's next here. Do this step and I'll carry on.")
+                    pilotNote = move.why
+                    ov.step(steps, move.why)
+                    Log.i(TAG, "pilot ${goal.name} step ${steps + 1}: ${move.javaClass.simpleName} ${move.why}")
+                    when (move) {
+                        is Move.Fill -> {
+                            val box = targets[move.id]
+                            if (box == null || box.isPassword || !typeInto(box, move.value)) { tapped += "fill:${move.id}" }
+                            else Lab.logAsync("agent", null, title, "typed your ${move.slot.label}")
+                        }
+                        is Move.Tap -> {
+                            val n = targets[move.id]
+                            tapped += nodes.first { it.id == move.id }.words.lowercase().trim()
+                            if (n != null && !Pilot.isFinal(nodes.first { it.id == move.id }.words)) {
+                                press(n); Lab.logAsync("agent", null, title, move.why)
+                            }
+                            delay(900)
+                        }
+                        is Move.Scroll -> { scrollForward(svc); delay(500) }
+                        is Move.YourTurn -> {
+                            val target = move.id?.let { targets[it] }
+                            val r = Rect().also { target?.getBoundsInScreen(it) }
+                            handedFinal = handedFinal || (target != null && Pilot.isFinal(nodes.first { it.id == move.id }.words)) ||
+                                goal == Goal.Cancel
+                            Lab.logAsync("agent", null, title, "your turn: ${move.why}")
+                            val carried = waitForYou(svc, ov, move.why, if (!r.isEmpty) r else null, sig)
+                            if (!carried) { stopPilot(title, "left with you"); onFinish(false); return@launch }
+                            tapped.clear(); stuck = 0; lastSig = ""
+                            if (goal == Goal.Cancel) {
+                                ov.done("Over to you. Tell me in Knot if it's cancelled and I'll untie the knot.")
+                                onFinish(true); return@launch
+                            }
+                        }
+                        is Move.Done -> {
+                            Lab.logAsync("agent", null, title, "done: ${move.why}")
+                            ov.done(move.why); onFinish(true); return@launch
+                        }
+                    }
+                    steps++
+                    delay(STEP_PAUSE_MS)
+                }
+                ov.done("That took too many steps. Carry on yourself from here.")
+                onFinish(false)
+            } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) throw t
+                Log.w(TAG, "pilot crashed: ${t.javaClass.simpleName}: ${t.message}")
+                ov.done("Something went wrong. Carry on yourself.")
+                onFinish(false)
+            }
+        }
+    }
+
+    private const val MAX_PILOT_STEPS = 40
+    private const val YOUR_TURN_MS = 5 * 60_000L
+
+    private fun stopPilot(title: String, how: String) {
+        job?.cancel(); overlay?.remove(); overlay = null; pilotNote = ""
+        Log.i(TAG, "pilot $how: $title")
+        Lab.logAsync("agent", null, title, how)
+    }
+
+    private suspend fun openTarget(svc: AccessibilityService, pkg: String?, url: String?): Boolean {
+        val launch = pkg?.let { svc.packageManager.getLaunchIntentForPackage(it) }
+        val intent = launch ?: url?.let { Intent(Intent.ACTION_VIEW, android.net.Uri.parse(it)) } ?: return false
+        return runCatching { svc.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
+    }
+
+    private suspend fun askGemma(app: Context, goal: Goal, appName: String, nodes: List<UiNode>, tapped: Set<String>): Move? {
+        if (!com.codefathers.knot.understand.llm.Gemma.available(app)) return null
+        val reply = kotlinx.coroutines.withTimeoutOrNull(30_000) {
+            com.codefathers.knot.understand.llm.Gemma.answer(app, Pilot.prompt(goal, appName), Pilot.describe(nodes), maxTokens = 40)
+        }
+        Log.i(TAG, "pilot asked gemma: ${reply?.take(80)}")
+        return Pilot.parse(reply, nodes, tapped)
+    }
+
+    /** Waits for you: the screen changes (you pressed or typed), or you tap Carry on. */
+    private suspend fun waitForYou(svc: AccessibilityService, ov: Overlay, say: String, target: Rect?, sig: String): Boolean {
+        var carry = false; var stop = false
+        ov.turn(say, target, onCarry = { carry = true }, onStop = { stop = true })
+        val until = System.currentTimeMillis() + YOUR_TURN_MS
+        var changedAt = 0L
+        while (System.currentTimeMillis() < until && !stop) {
+            if (carry) { ov.clearTurn(); return true }
+            delay(700)
+            val now = snapshot(svc).first
+            if (now.isNotEmpty() && Pilot.signature(now) != sig) {
+                // let you finish typing a whole OTP before Knot moves
+                if (changedAt == 0L) changedAt = System.currentTimeMillis()
+                if (System.currentTimeMillis() - changedAt > 1500) { ov.clearTurn(); return true }
+            } else changedAt = 0L
+        }
+        return false
+    }
+
+    private fun press(node: AccessibilityNodeInfo) {
+        var n: AccessibilityNodeInfo? = node
+        while (n != null && !n.isClickable) n = n.parent
+        (n ?: node).performAction(AccessibilityNodeInfo.ACTION_CLICK)
+    }
+
+    private suspend fun typeInto(box: AccessibilityNodeInfo, value: String): Boolean {
+        bringIntoView(box)
+        box.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        val chunk = maxOf(1, value.length / 10)
+        var end = 0
+        while (end < value.length) {
+            end = minOf(value.length, end + chunk)
+            val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value.substring(0, end)) }
+            if (!box.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return false
+            delay(35)
+        }
+        return true
+    }
+
+    private fun scrollForward(svc: AccessibilityService) {
+        val root = svc.rootInActiveWindow ?: return
+        flat(root).firstOrNull { it.isScrollable && it.isVisibleToUser }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+    }
+
+    /**
+     * The screen as the pilot sees it: boxes, buttons, tick boxes and text, top to bottom.
+     * A button whose words sit in a child view is reported once, with the button as the target.
+     */
+    private fun snapshot(svc: AccessibilityService): Pair<List<UiNode>, Map<Int, AccessibilityNodeInfo>> {
+        val root = svc.rootInActiveWindow ?: return emptyList<UiNode>() to emptyMap()
+        if (root.packageName == svc.packageName) return emptyList<UiNode>() to emptyMap()
+        val out = ArrayList<UiNode>(); val targets = HashMap<Int, AccessibilityNodeInfo>()
+        val claimed = HashSet<AccessibilityNodeInfo>()
+        var lastText = ""
+        for (n in flat(root)) {
+            if (!n.isVisibleToUser) continue
+            val own = label(n)
+            val hint = n.hintText?.toString()?.trim().orEmpty()
+            when {
+                n.isEditable -> {
+                    out += UiNode(out.size, text = n.text?.toString()?.trim().orEmpty(), hint = hint, label = lastText,
+                        viewId = n.viewIdResourceName.orEmpty(), editable = true, password = n.isPassword, inputType = n.inputType)
+                    targets[out.size - 1] = n
+                }
+                n.isCheckable -> {
+                    val words = own.ifBlank { childText(n) }
+                    out += UiNode(out.size, text = words, checkable = true, checked = n.isChecked, clickable = true)
+                    targets[out.size - 1] = n; claimed += n
+                }
+                n.isClickable -> {
+                    val words = own.ifBlank { childText(n) }
+                    if (words.isBlank()) continue
+                    out += UiNode(out.size, text = words, clickable = true, viewId = n.viewIdResourceName.orEmpty())
+                    targets[out.size - 1] = n; claimed += n
+                }
+                own.isNotBlank() -> {
+                    if (generateSequence(n.parent) { it.parent }.take(4).any { it in claimed }) continue
+                    lastText = own.take(80)
+                    out += UiNode(out.size, text = own.take(120))
+                    targets[out.size - 1] = n
+                }
+            }
+            if (out.size >= 90) break
+        }
+        return out to targets
+    }
+
+    private fun childText(n: AccessibilityNodeInfo): String {
+        for (i in 0 until n.childCount) {
+            val c = n.getChild(i) ?: continue
+            label(c).takeIf { it.isNotBlank() }?.let { return it }
+            childText(c).takeIf { it.isNotBlank() }?.let { return it }
+        }
+        return ""
+    }
+
     /** The floating card: what Knot is doing, with Stop and Take over. Drawn by the accessibility service, so no extra permission. */
     private class Overlay(private val svc: AccessibilityService, title: String, private val total: Int) {
         private val wm = svc.getSystemService(WindowManager::class.java)
@@ -218,7 +441,7 @@ object KnotAgent {
         private val stepText = TextView(svc).apply { setTextColor(Color.parseColor("#1A1A1A")); textSize = 15f }
         private val counter = TextView(svc).apply { setTextColor(Color.parseColor("#6B6B6B")); textSize = 12f }
         private val bar = ProgressBar(svc, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = total; progress = 0
+            if (total > 0) { max = total; progress = 0 } else isIndeterminate = true
             progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#C81E2C"))
         }
         private val stopBtn = button("Stop", filled = false) { onStop() }
@@ -253,13 +476,33 @@ object KnotAgent {
 
         fun step(i: Int, say: String) {
             stepText.text = say
-            counter.text = "Step ${i + 1} of $total · nothing is sent"
-            bar.progress = i + 1
+            counter.text = if (total > 0) "Step ${i + 1} of $total · nothing is sent" else "Step ${i + 1} · on this phone, nothing final is pressed"
+            if (total > 0) bar.progress = i + 1
+        }
+
+        /** "Your turn": a saffron pill, the spot outlined, and Carry on for when the screen doesn't change. */
+        fun turn(say: String, target: Rect?, onCarry: () -> Unit, onStop: () -> Unit) {
+            stepText.text = say
+            counter.text = "Your turn · Knot waits and carries on after"
+            card.background = GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(Color.parseColor("#FFF6E3")); setStroke(dp(2), Color.parseColor("#F2A51A")) }
+            takeBtn.text = "Carry on"
+            takeBtn.setOnClickListener { onCarry() }
+            stopBtn.setOnClickListener { onStop(); this@Overlay.onStop() }
+            target?.let { showOutline(it) }
+        }
+
+        fun clearTurn() {
+            card.background = GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(Color.WHITE); setStroke(dp(1), Color.parseColor("#E6E1DA")) }
+            takeBtn.text = "Take over"
+            takeBtn.setOnClickListener { onTakeOver() }
+            stopBtn.setOnClickListener { onStop() }
+            outline?.let { runCatching { wm.removeView(it) } }
+            outline = null
         }
 
         fun done(say: String, target: Rect? = null) {
             stepText.text = say
-            bar.progress = total
+            if (total > 0) bar.progress = total else { bar.isIndeterminate = false; bar.max = 1; bar.progress = 1 }
             counter.text = "Knot stops here. Every step is in Activity."
             stopBtn.visibility = View.GONE
             takeBtn.text = "Got it"

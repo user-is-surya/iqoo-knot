@@ -30,39 +30,47 @@ class KnotFillService : AutofillService() {
         val structure = request.fillContexts.lastOrNull()?.structure ?: return callback.onSuccess(null)
         val pkg = structure.activityComponent?.packageName
         if (pkg == packageName) return callback.onSuccess(null)
-        val profile = ProfileStore.load(this)
+        val domain = structure.webDomain()
+        val all = ProfileStore.loadAll(this)
+        val profile = Personas.pick(all, pkg, domain)
         if (profile.isEmpty) return callback.onSuccess(null)
 
         val boxes = Forms.read(structure)
-        val fillable = Forms.plan(boxes, profile)
-        Log.i(TAG, "request pkg=$pkg boxes=${boxes.size} fillable=${fillable.size} blocked=${boxes.count { it.slot == Slot.Blocked }}")
-        // one stray box (a search bar that looks like a name) isn't a form
-        if (fillable.isEmpty() || (fillable.size == 1 && fillable[0].slot !in setOf(Slot.Email, Slot.Phone))) return callback.onSuccess(null)
-
-        val what = fillable.map { it.slot }.distinct().map { it.label }
-        val summary = what.take(2).joinToString(", ") + if (what.size > 2) " +${what.size - 2}" else ""
-        val presentation = RemoteViews(packageName, R.layout.fill_suggestion).apply {
-            setTextViewText(R.id.fill_title, "Fill with Knot")
-            setTextViewText(R.id.fill_detail, summary)
+        val response = FillResponse.Builder()
+        var offered = 0
+        // one suggestion per persona, the one that fits this app or site first
+        for (persona in Personas.ordered(all, profile)) {
+            val fillable = Forms.plan(boxes, persona)
+            // one stray box (a search bar that looks like a name) isn't a form
+            if (fillable.isEmpty() || (fillable.size == 1 && fillable[0].slot !in setOf(Slot.Email, Slot.Phone))) continue
+            val what = fillable.map { it.slot }.distinct().map { it.label }
+            val summary = what.take(2).joinToString(", ") + if (what.size > 2) " +${what.size - 2}" else ""
+            val presentation = RemoteViews(packageName, R.layout.fill_suggestion).apply {
+                setTextViewText(R.id.fill_title, if (all.size > 1) "Fill as ${persona.label}" else "Fill with Knot")
+                setTextViewText(R.id.fill_detail, summary)
+            }
+            val pick = Intent(this, FillPickActivity::class.java)
+                .putParcelableArrayListExtra(FillPickActivity.EXTRA_IDS, ArrayList(fillable.map { it.id }))
+                .putExtra(FillPickActivity.EXTRA_SLOTS, fillable.map { it.slot.name }.toTypedArray())
+                .putExtra(FillPickActivity.EXTRA_TEN, fillable.map { it.tenDigits }.toBooleanArray())
+                .putExtra(FillPickActivity.EXTRA_DATE, fillable.map { it.isDate }.toBooleanArray())
+                .putExtra(FillPickActivity.EXTRA_ONE_LINE, fillable.map { it.oneLineAddress }.toBooleanArray())
+                .putExtra(FillPickActivity.EXTRA_APP, domain ?: appLabel(pkg))
+                .putExtra(FillPickActivity.EXTRA_PERSONA, persona.label)
+            val sender = PendingIntent.getActivity(
+                this, ((System.currentTimeMillis() + offered) and 0xffff).toInt(), pick,
+                PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE,
+            ).intentSender
+            @Suppress("DEPRECATION")
+            val dataset = Dataset.Builder(presentation).apply {
+                for (b in fillable) setValue(b.id, null, presentation)
+                setAuthentication(sender)
+            }.build()
+            response.addDataset(dataset)
+            offered++
         }
-        val pick = Intent(this, FillPickActivity::class.java)
-            .putParcelableArrayListExtra(FillPickActivity.EXTRA_IDS, ArrayList(fillable.map { it.id }))
-            .putExtra(FillPickActivity.EXTRA_SLOTS, fillable.map { it.slot.name }.toTypedArray())
-            .putExtra(FillPickActivity.EXTRA_TEN, fillable.map { it.tenDigits }.toBooleanArray())
-            .putExtra(FillPickActivity.EXTRA_DATE, fillable.map { it.isDate }.toBooleanArray())
-            .putExtra(FillPickActivity.EXTRA_ONE_LINE, fillable.map { it.oneLineAddress }.toBooleanArray())
-            .putExtra(FillPickActivity.EXTRA_APP, structure.webDomain() ?: appLabel(pkg))
-        val sender = PendingIntent.getActivity(
-            this, (System.currentTimeMillis() and 0xffff).toInt(), pick,
-            PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE,
-        ).intentSender
-
-        @Suppress("DEPRECATION")
-        val dataset = Dataset.Builder(presentation).apply {
-            for (b in fillable) setValue(b.id, null, presentation)
-            setAuthentication(sender)
-        }.build()
-        callback.onSuccess(FillResponse.Builder().addDataset(dataset).build())
+        Log.i(TAG, "request pkg=$pkg boxes=${boxes.size} blocked=${boxes.count { it.slot == Slot.Blocked }} personas=$offered first=${profile.label}")
+        callback.onSuccess(if (offered == 0) null else response.build())
     }
 
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) = callback.onSuccess()

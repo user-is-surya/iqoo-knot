@@ -111,6 +111,15 @@ class SayActivity : ComponentActivity() {
             val heard = withContext(Dispatchers.Default) { Gemma.hear(this@SayActivity, listOf(Pcm.wav(samples, RATE))) }
             Log.i(TAG, "heard chars=${heard?.length} ms=${SystemClock.elapsedRealtime() - t1}")
             if (heard.isNullOrBlank()) { state = SayState.Failed; return@launch }
+            com.codefathers.knot.act.agent.PilotCommand.parse(heard)?.let { cmd ->
+                Log.i(TAG, "heard a pilot command: ${cmd.goal} ${cmd.service} as ${cmd.persona}")
+                startActivity(
+                    android.content.Intent(this@SayActivity, com.codefathers.knot.MainActivity::class.java)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        .putExtra(com.codefathers.knot.MainActivity.EXTRA_PILOT, "${cmd.goal.name}|${cmd.service}|${cmd.persona.orEmpty()}"),
+                )
+                finish(); return@launch
+            }
             capture = Capture(
                 CaptureMode.Remember, heard.trim(), true, null, "you said", System.currentTimeMillis(),
                 // the user is talking: "I owe Arjun 300" is theirs to pay

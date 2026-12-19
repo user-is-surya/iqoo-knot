@@ -17,6 +17,8 @@ class MainActivity : FragmentActivity() {
     /** A knot to open, when we came here from its reminder. */
     private val openId = mutableStateOf<Long?>(null)
     private val screen = mutableStateOf("ledger")
+    /** "SignUp|Spotify|Work" from a spoken command. */
+    private val pilotStart = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,10 +39,11 @@ class MainActivity : FragmentActivity() {
                     "fill" -> com.codefathers.knot.ui.settings.FillScreen(onBack = { screen.value = "settings" })
                     "spot" -> com.codefathers.knot.ui.settings.SpotAppsScreen(onBack = { screen.value = "settings" })
                     "activity" -> com.codefathers.knot.ui.trust.ActivityScreen(onBack = { screen.value = "settings" }, onOpenKnot = { id -> openId.value = id; screen.value = "ledger" })
+                    "pilot" -> com.codefathers.knot.ui.pilot.PilotScreen(onBack = { screen.value = "ledger"; pilotStart.value = null }, start = pilotStart.value, onEditPersonas = { screen.value = "fill" })
                     "ask" -> AskScreen(onBack = { screen.value = "ledger" }, onOpenKnot = { id -> openId.value = id; screen.value = "ledger" })
                     else -> LedgerScreen(
                         openId.value, onOpened = { openId.value = null },
-                        onSettings = { screen.value = "settings" }, onAsk = { screen.value = "ask" },
+                        onSettings = { screen.value = "settings" }, onAsk = { screen.value = "ask" }, onPilot = { screen.value = "pilot" },
                     )
                 }
             }
@@ -55,5 +58,8 @@ class MainActivity : FragmentActivity() {
     private fun take(intent: Intent?) {
         val id = intent?.getLongExtra(Reminders.EXTRA_ID, -1L) ?: -1L
         if (id > 0) { openId.value = id; screen.value = "ledger" }
+        intent?.getStringExtra(EXTRA_PILOT)?.let { pilotStart.value = it; screen.value = "pilot" }
     }
+
+    companion object { const val EXTRA_PILOT = "knot.pilot" }
 }
