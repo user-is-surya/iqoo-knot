@@ -41,10 +41,26 @@ object Grounding {
         "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec", "cancel", "renewal", "trial", "wi-fi", "wifi", "upi", "pnr")
 
     fun nameGrounded(value: String, source: String, extra: String? = null): Boolean {
+        if (!looksLikeName(value)) return false
         val words = value.lowercase().split(Regex("[^\\p{L}\\p{M}\\p{N}]+")).filter { it.length > 1 }
         if (words.isEmpty()) return false
         val hay = (source + " " + (extra ?: "")).lowercase()
         return words.all { hay.contains(it) }
+    }
+
+    private val MONTHS = Regex("(?i)^(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*$")
+
+    /**
+     * A person or shop, not a date, amount or ID the model put in the "who" slot ("Dec-2026.",
+     * "Rs 500", "OD4312987765"): mostly letters, and not a month name.
+     */
+    fun looksLikeName(value: String): Boolean {
+        val v = value.trim()
+        val letters = v.count { it.isLetter() }
+        val digits = v.count { it.isDigit() }
+        if (letters < 2 || digits > letters / 2) return false
+        val words = v.split(Regex("[^\\p{L}\\p{M}]+")).filter { it.isNotBlank() }
+        return words.isNotEmpty() && !words.all { MONTHS.matches(it) }
     }
 
     /** Keeps only the values that ground, so callers can show what was dropped. */

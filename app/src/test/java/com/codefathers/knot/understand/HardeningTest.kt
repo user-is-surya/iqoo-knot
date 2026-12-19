@@ -132,6 +132,10 @@ class HardeningTest {
         assertFalse(Grounding.isGrounded("evil@ybl", "I'll return your 500 tomorrow"))
         assertTrue(Grounding.amountGrounded(50000, "I'll return your 500 tomorrow"))
         assertFalse(Grounding.amountGrounded(500000, "I'll return your 500 tomorrow"))
+        // a date or an ID in the "who" slot is not a name, even though it is in the message
+        val bill = "Your bill of Rs 799 for Dec-2026. is due on 28-12-2026, order OD4312987765"
+        for (bad in listOf("Dec-2026.", "Rs 799", "OD4312987765", "28-12-2026")) assertFalse(bad, Grounding.nameGrounded(bad, bill))
+        for (ok in listOf("Ravi", "QuickBite", "டாக்டர்", "Ravi Kumar")) assertTrue(ok, Grounding.nameGrounded(ok, "$bill Ravi Kumar QuickBite டாக்டர்"))
     }
 
     @Test fun untieNearMissesStayTied() {
