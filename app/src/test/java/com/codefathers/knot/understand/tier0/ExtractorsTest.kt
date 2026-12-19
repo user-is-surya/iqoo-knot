@@ -96,6 +96,10 @@ class ExtractorsTest {
 
     // ---------- router ----------
 
+    @org.junit.Test fun wifiWithFiveGNameIsWifiNotTravel() {
+        org.junit.Assert.assertEquals(com.codefathers.knot.knots.CardType.Wifi, route("Rahul home wifi - name: RahulHome_5G password: sunflower42").type)
+    }
+
     private fun route(text: String, fromMe: Boolean? = null) = RulesRouter.route(text, Extractors.extract(text), fromMe)
 
     @Test fun routeRefund() {

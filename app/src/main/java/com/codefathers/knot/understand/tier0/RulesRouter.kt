@@ -58,10 +58,11 @@ object RulesRouter {
             }
         }
 
-        if (has(Entity.Kind.Pnr) || TRAVEL.containsMatchIn(t)) return Route(CardType.Travel, Direction.None, true, "travel details")
+        // a Wi-Fi password is unmistakable: check it before travel words ("5G" names, "home")
         if (has(Entity.Kind.WifiPassword) || (has(Entity.Kind.WifiName) && WIFI.containsMatchIn(t))) {
             return Route(CardType.Wifi, Direction.None, true, "Wi-Fi details")
         }
+        if (has(Entity.Kind.Pnr) || TRAVEL.containsMatchIn(t)) return Route(CardType.Travel, Direction.None, true, "travel details")
 
         BILL.find(t)?.let { return Route(CardType.Bill, Direction.YouOwe, true, "\"${it.value.trim()}\"") }
         DELIVERY.find(t)?.let { return Route(CardType.Delivery, Direction.OwedToYou, true, "\"${it.value.trim()}\"") }
