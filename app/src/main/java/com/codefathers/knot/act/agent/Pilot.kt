@@ -171,6 +171,10 @@ object Pilot {
 
     fun UiNode.key() = words.lowercase().trim()
 
+    /** The shape plus what's filled and ticked: changes when you type a password or tick a box. */
+    fun state(screen: List<UiNode>): String =
+        signature(screen) + "/" + screen.filter { it.editable || it.checkable }.joinToString("") { if (it.editable) (if (it.empty) "0" else "1") else (if (it.checked) "x" else "o") }
+
     fun filledKey(slot: Slot) = "slot:${slot.name}"
 
     /** Set by the runner when a scroll didn't move the screen: stop offering to scroll. */

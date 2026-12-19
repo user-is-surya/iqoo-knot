@@ -251,16 +251,19 @@ object KnotAgent {
                 delay(1800)
                 val tapped = HashSet<String>()
                 var lastSig = ""; var stuck = 0; var handedFinal = false; var steps = 0
+                // only a tap or scroll that changed nothing counts as stuck (typing doesn't change the screen's shape)
+                var lastMoved = false
                 while (steps < MAX_PILOT_STEPS) {
                     val (nodes, targets) = snapshot(svc)
                     if (nodes.isEmpty()) { delay(500); steps++; continue }
                     val sig = Pilot.signature(nodes)
-                    stuck = if (sig == lastSig) stuck + 1 else 0
+                    stuck = if (sig == lastSig && lastMoved) stuck + 1 else if (sig != lastSig) 0 else stuck
                     lastSig = sig
                     var move: Move? = if (stuck >= 2) null else Pilot.next(nodes, goal, persona, tapped)
                     if (move == null && handedFinal && nodes.none { it.editable }) move = Move.Done(if (goal == Goal.Cancel) "Done. I'll keep the knot till you tell me it's cancelled." else "You're in.")
                     if (move == null) move = askGemma(app, goal, appName, nodes, tapped)
                     if (move == null) move = Move.YourTurn("I'm not sure what's next here. Do this step and I'll carry on.")
+                    lastMoved = move is Move.Tap || move is Move.Scroll
                     pilotNote = move.why
                     ov.step(steps, move.why)
                     Log.i(TAG, "pilot ${goal.name} step ${steps + 1}: ${move.javaClass.simpleName} ${move.why}")
@@ -288,7 +291,7 @@ object KnotAgent {
                             handedFinal = handedFinal || (target != null && Pilot.isFinal(nodes.first { it.id == move.id }.words)) ||
                                 goal == Goal.Cancel
                             Lab.logAsync("agent", null, title, "your turn: ${move.why}")
-                            val carried = waitForYou(svc, ov, move.why, if (!r.isEmpty) r else null, sig)
+                            val carried = waitForYou(svc, ov, move.why, if (!r.isEmpty) r else null, Pilot.state(nodes))
                             if (!carried) { stopPilot(title, "left with you"); onFinish(false); return@launch }
                             tapped.removeAll { !it.startsWith("slot:") }; stuck = 0; lastSig = ""
                             if (goal == Goal.Cancel) {
@@ -350,7 +353,7 @@ object KnotAgent {
             if (carry) { ov.clearTurn(); return true }
             delay(700)
             val now = snapshot(svc).first
-            if (now.isNotEmpty() && Pilot.signature(now) != sig) {
+            if (now.isNotEmpty() && Pilot.state(now) != sig) {
                 // let you finish typing a whole OTP before Knot moves
                 if (changedAt == 0L) changedAt = System.currentTimeMillis()
                 if (System.currentTimeMillis() - changedAt > 1500) { ov.clearTurn(); return true }

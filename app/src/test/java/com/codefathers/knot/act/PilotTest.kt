@@ -85,6 +85,15 @@ class PilotTest {
         assertTrue(m is Move.YourTurn); assertEquals(2, (m as Move.YourTurn).id)
     }
 
+    @Test fun stateChangesWhenYouTypeOrTick() {
+        val before = listOf(box(1, "Password", password = true), UiNode(2, text = "I agree", checkable = true, clickable = true))
+        val typed = listOf(box(1, "Password", text = "•••••", password = true), UiNode(2, text = "I agree", checkable = true, clickable = true))
+        val ticked = listOf(box(1, "Password", text = "•••••", password = true), UiNode(2, text = "I agree", checkable = true, clickable = true, checked = true))
+        assertEquals(Pilot.signature(before), Pilot.signature(typed))
+        assertTrue(Pilot.state(before) != Pilot.state(typed))
+        assertTrue(Pilot.state(typed) != Pilot.state(ticked))
+    }
+
     @Test fun noDoubleTypingAndScrollsForMore() {
         val s = listOf(box(1, "Name", text = "Surya B"), box(2, "Email"))
         val tapped = setOf(Pilot.filledKey(Slot.Name), Pilot.filledKey(Slot.Email))
