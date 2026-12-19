@@ -27,9 +27,19 @@ object RulesRouter {
         val firstPersonPromise = MY_PROMISE.containsMatchIn(t)
         val iSpeak = fromMe == true || (fromMe == null && I_TALK.containsMatchIn(t))
 
-        // money owed between people comes first: "I owe Arjun 300", "you owe me 500"
-        OWE_ME.find(t)?.let { return Route(CardType.Iou, Direction.OwedToYou, true, "\"${it.value.trim()}\"", bareOrLoose(t, entities)) }
-        I_OWE.find(t)?.let { return Route(CardType.Iou, Direction.YouOwe, true, "\"${it.value.trim()}\"", bareOrLoose(t, entities)) }
+        // money owed between people comes first: "I owe Arjun 300", "you owe me 500". These are the
+        // writer's words: when someone else wrote them ("I owe you 300" from Arjun) they point the other way.
+        val theyWrote = fromMe == false
+        OWE_ME.find(t)?.let {
+            // "Arjun owes me" from someone else is between Arjun and them, not about the user
+            val aboutUser = !theyWrote || !THIRD_PARTY_OWES.containsMatchIn(t)
+            val dir = if (theyWrote) Direction.YouOwe else Direction.OwedToYou
+            return Route(CardType.Iou, dir, aboutUser, "\"${it.value.trim()}\"", bareOrLoose(t, entities))
+        }
+        I_OWE.find(t)?.let {
+            val dir = if (theyWrote) Direction.OwedToYou else Direction.YouOwe
+            return Route(CardType.Iou, dir, true, "\"${it.value.trim()}\"", bareOrLoose(t, entities))
+        }
         PAY_BACK.find(t)?.let {
             val dir = when (fromMe) { true -> Direction.YouOwe; false -> Direction.OwedToYou; null -> Direction.OwedToYou }
             return Route(CardType.Iou, dir, fromMe != null, "\"${it.value.trim()}\"", bare(t))
@@ -107,6 +117,8 @@ object RulesRouter {
         "எனக்கு\\s*(?:[^.,!?\\n]{0,25}?\\s)?(?:தரணும்|தர வேண்டும்|கொடுக்கணும்|கொடுக்க வேண்டும்|திருப்பி தரணும்)", "கடன் கொடுத்த${TA}")
     private val I_OWE = rx("i owe", "i still owe", "i have to (?:pay|return|give) (?:back )?\\w+", "naan (?:tharanum|kudukkanum|kodukkanum)", "mujhe (?:dena|lautana) hai",
         "உனக்கு\\s*(?:[^.,!?\\n]{0,25}?\\s)?(?:தரணும்|தர வேண்டும்|கொடுக்கணும்|கொடுக்க வேண்டும்|திருப்பி தரணும்)", "உங்களுக்கு\\s*(?:[^.,!?\\n]{0,25}?\\s)?(?:தரணும்|தர வேண்டும்)", "கடன் வாங்கின${TA}")
+    /** "owes me" with someone other than "you" in front: "Arjun owes me 300". */
+    private val THIRD_PARTY_OWES = Regex("(?<![\\p{L}\\p{M}])(?!(?:you|u)\\s)[\\p{L}\\p{M}]+\\s+owes me(?![\\p{L}\\p{M}])")
     private val PAY_BACK = rx(
         "(?:i'?ll|i will|will) (?:pay|return|give) (?:you |it |the money |ur money |your money )?back", "pay (?:you|u) back",
         "return (?:your|ur|the) money", "(?:thirupi|thiruppi) (?:tharen|kudukaren|kudukkuren|tharuven)", "(?:wapas|vapas) (?:de dunga|kar dunga|dunga|de dungi|dungi)",
