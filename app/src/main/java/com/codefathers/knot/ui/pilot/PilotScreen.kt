@@ -67,7 +67,9 @@ fun PilotScreen(onBack: () -> Unit, start: String? = null, onEditPersonas: () ->
     val personas = remember { ProfileStore.loadAll(context) }
     val asked = start?.split('|')
     var goal by remember(start) { mutableStateOf(asked?.getOrNull(0)?.let { g -> Goal.entries.firstOrNull { it.name == g } } ?: Goal.SignUp) }
-    var service by remember(start) { mutableStateOf<KnownService?>(asked?.getOrNull(1)?.let(Services::find) ?: Services.ALL.first()) }
+    // only apps that are really on this phone are suggested, never a wall of brands
+    val onPhone = remember { Services.ALL.filter { context.packageManager.getLaunchIntentForPackage(it.pkg) != null }.take(4) }
+    var service by remember(start) { mutableStateOf<KnownService?>(asked?.getOrNull(1)?.let(Services::find) ?: onPhone.firstOrNull()) }
     val askedPersona = asked?.getOrNull(2)?.takeIf { it.isNotBlank() }
     var other by remember { mutableStateOf("") }
     var persona by remember { mutableIntStateOf(0) }
@@ -92,9 +94,10 @@ fun PilotScreen(onBack: () -> Unit, start: String? = null, onEditPersonas: () ->
             item {
                 com.codefathers.knot.ui.components.KnotTopBar(
                     "Get in, get out", onBack,
-                    sub = "Knot opens the app and fills each step with your details. You type passwords and OTPs and press the final button. A free trial becomes a knot that warns you two days before it turns paid.",
+                    sub = "Sign up, log in or cancel a plan in any app. Knot does the boring steps, you keep the keys.",
                 )
             }
+            item { WhoDoesWhat() }
             if (!reader) item {
                 Surface(color = MaterialTheme.colorScheme.errorContainer, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -112,16 +115,20 @@ fun PilotScreen(onBack: () -> Unit, start: String? = null, onEditPersonas: () ->
                 )
             }
             item {
-                com.codefathers.knot.ui.components.SectionTitle("Where")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp)) {
-                    for (s in Services.ALL) FilterChip(selected = service == s && other.isBlank(), onClick = { service = s; other = "" }, label = { Text(s.name) })
-                }
+                com.codefathers.knot.ui.components.SectionTitle("Which app or website?")
                 OutlinedTextField(
-                    value = other, onValueChange = { other = it; if (it.isNotBlank()) service = Services.find(it) },
-                    label = { Text("Or any website (example.com)") }, singleLine = true,
+                    value = other.ifBlank { service?.name.orEmpty() },
+                    onValueChange = { other = it; service = if (it.isBlank()) null else Services.find(it) },
+                    placeholder = { Text("Spotify, irctc.co.in, any site") }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                 )
+                if (onPhone.isNotEmpty()) {
+                    Text("On this phone", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (s in onPhone) FilterChip(selected = service == s && other.isBlank(), onClick = { service = s; other = "" }, label = { Text(s.name) })
+                    }
+                }
             }
             if (goal != Goal.Cancel) item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -146,7 +153,7 @@ fun PilotScreen(onBack: () -> Unit, start: String? = null, onEditPersonas: () ->
                         }
                         if (trial) {
                             com.codefathers.knot.ui.components.Segmented(
-                                listOf(7, 14, 30, 90), days, label = { "$it days" }, onSelect = { days = it },
+                                listOf(7, 14, 30, 90), days, label = { if (it < 30) "${it / 7} wk" else "${it / 30} mo" }, onSelect = { days = it },
                                 modifier = Modifier.padding(top = 10.dp),
                             )
                             OutlinedTextField(
@@ -196,5 +203,29 @@ fun PilotScreen(onBack: () -> Unit, start: String? = null, onEditPersonas: () ->
                 )
             }
         }
+    }
+}
+
+/** The deal in three lines: what Knot does, and what only you do. */
+@Composable
+private fun WhoDoesWhat() {
+    val cs = MaterialTheme.colorScheme
+    com.codefathers.knot.ui.components.CardSurface(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Step("Knot", "Opens the app and fills your name, email, phone and the rest from a persona.", cs.tertiary)
+            Step("You", "Type the password or OTP, and press Create account, Pay or Cancel yourself.", com.codefathers.knot.ui.theme.KnotColors.Saffron)
+            Step("Knot", "Turns a free trial into a knot that warns you two days before it goes paid.", cs.tertiary)
+        }
+    }
+}
+
+@Composable
+private fun Step(who: String, what: String, tone: androidx.compose.ui.graphics.Color) {
+    Row(verticalAlignment = Alignment.Top) {
+        Text(
+            who.uppercase(), style = MaterialTheme.typography.labelMedium, color = tone,
+            modifier = Modifier.width(48.dp).padding(top = 2.dp),
+        )
+        Text(what, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
     }
 }

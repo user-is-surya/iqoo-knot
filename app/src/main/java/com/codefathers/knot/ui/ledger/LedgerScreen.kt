@@ -102,6 +102,13 @@ fun LedgerScreen(openId: Long? = null, onOpened: () -> Unit = {}, onSettings: ()
     val renewals by remember(repo) { repo?.renewals() ?: flowOf(emptyList()) }.collectAsState(emptyList())
 
     var tab by rememberSaveable { mutableStateOf(Tab.Owed) }
+    // open on a tab that has something in it, once, when the knots first load
+    var tabPicked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(owed.size, owe.size, saved.size) {
+        if (tabPicked || (owed.isEmpty() && owe.isEmpty() && saved.isEmpty())) return@LaunchedEffect
+        tabPicked = true
+        if (owed.isEmpty()) tab = if (owe.isNotEmpty()) Tab.Owe else Tab.Saved
+    }
     var open by remember { mutableStateOf<Knot?>(null) }
     val list = when (tab) { Tab.Owed -> owed; Tab.Owe -> owe; Tab.Saved -> saved }
     val look = Brand.look
@@ -121,9 +128,9 @@ fun LedgerScreen(openId: Long? = null, onOpened: () -> Unit = {}, onSettings: ()
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { Header(owed, owe, onSettings) }
+            item { ReaderOffBanner() }
             item { AskBar(onAsk) }
-            item { PilotCard(onPilot) }
-            item { SubscriptionsStrip(com.codefathers.knot.promise.Trials.totals(renewals)) { k -> open = k } }
+            nextUp(owed + owe)?.let { k -> item { NextUpCard(k) { open = k } } }
             item { SweepCard(repo) }
             item {
                 Segmented(
@@ -147,6 +154,22 @@ fun LedgerScreen(openId: Long? = null, onOpened: () -> Unit = {}, onSettings: ()
                 }
             } else {
                 items(list, key = { it.id }) { k -> LedgerRow(k, grouped = false) { open = k } }
+            }
+            // the extras sit under the ledger, quiet, so the first screen is about promises
+            item { SectionTitle("More from Knot", Modifier.padding(top = 12.dp)) }
+            item {
+                RowGroup {
+                    KnotRow(
+                        "Get in, get out",
+                        "Sign up, log in or cancel in any app. Knot fills, you press the last button.",
+                        icon = KnotIcons.Fill, onClick = onPilot,
+                    )
+                    val t = com.codefathers.knot.promise.Trials.totals(renewals)
+                    if (t.open.isNotEmpty() || t.cancelled > 0) {
+                        RowDivider()
+                        SubscriptionsRow(t) { k -> open = k }
+                    }
+                }
             }
         }
     }
@@ -198,28 +221,76 @@ private fun Header(owed: List<Knot>, owe: List<Knot>, onSettings: () -> Unit) {
             }) { KnotIcon(KnotIcons.Scan, "Scan a bill, poster or QR code") }
             IconButton(onClick = onSettings) { KnotIcon(KnotIcons.Settings, "Settings") }
         }
-        val owedMoney = owed.mapNotNull { it.amountPaise }.sum()
-        val oweMoney = owe.mapNotNull { it.amountPaise }.sum()
         val late = (owed + owe).count { k -> k.dueAt != null && dueLabel(k.dueAt, k.dueHasTime).tone == DueTone.Late }
-        val bannerBg = if (look.banner) cs.inverseSurface else Color.Transparent
-        val onBanner = if (look.banner) cs.inverseOnSurface else cs.onSurface
-        val muted = if (look.banner) cs.inverseOnSurface.copy(alpha = 0.72f) else cs.onSurfaceVariant
-        androidx.compose.foundation.layout.FlowRow(
-            Modifier.fillMaxWidth().background(bannerBg, Radii.card).padding(if (look.banner) 18.dp else 0.dp).semantics(mergeDescendants = true) {},
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Column {
-                Text(if (owedMoney > 0) rupees(owedMoney) else "${owed.size}", style = MaterialTheme.typography.displaySmall, color = if (owed.isEmpty()) muted else cs.tertiary.takeIf { !look.banner } ?: Color(0xFF6FD39A))
-                Text(if (owedMoney > 0) "owed to you" else if (owed.size == 1) "promise owed to you" else "promises owed to you", style = MaterialTheme.typography.bodySmall, color = muted)
+        val week = (owed + owe).count { k -> k.dueAt != null && k.dueAt < System.currentTimeMillis() + 7 * 86_400_000L }
+        val open = owed.size + owe.size
+        val line = if (open == 0) "Select. Remember. Do."
+            else listOfNotNull(
+                "$open open ${if (open == 1) "knot" else "knots"}",
+                week.takeIf { it > 0 }?.let { "$it due this week" },
+                late.takeIf { it > 0 }?.let { "$it late" },
+            ).joinToString("  ·  ")
+        Text(line, style = MaterialTheme.typography.bodyLarge, color = if (late > 0) cs.primary else cs.onSurfaceVariant)
+    }
+}
+
+/** The one promise that needs you soonest: late first, then the nearest due date. */
+private fun nextUp(open: List<Knot>): Knot? = open
+    .filter { it.dueAt != null && !com.codefathers.knot.knots.PrivateKnots.isLocked(it) }
+    .minByOrNull { it.dueAt!! }
+
+@Composable
+private fun NextUpCard(k: Knot, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val d = k.dueAt?.let { dueLabel(it, k.dueHasTime) }
+    KnotCard(onClick = onClick) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                KnotGlyph(if (d?.tone == DueTone.Late) cs.primary else KnotColors.Saffron, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (k.direction == Direction.OwedToYou) "NEXT UP  ·  OWED TO YOU" else "NEXT UP  ·  YOU OWE",
+                    style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant,
+                )
             }
-            Column {
-                Text(if (oweMoney > 0) rupees(oweMoney) else "${owe.size}", style = MaterialTheme.typography.displaySmall, color = if (owe.isEmpty()) muted else onBanner)
-                Text(if (oweMoney > 0) "you owe" else if (owe.size == 1) "promise you owe" else "promises you owe", style = MaterialTheme.typography.bodySmall, color = muted)
-            }
-            if (late > 0) Column {
-                Text("$late", style = MaterialTheme.typography.displaySmall, color = if (look.banner) Color(0xFFF2676E) else cs.primary)
-                Text("late", style = MaterialTheme.typography.bodySmall, color = muted)
+            Text(k.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val meta = listOfNotNull(d?.text, k.counterparty, k.amountPaise?.let { rupees(it) })
+            Text(
+                meta.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium,
+                color = when (d?.tone) { DueTone.Late -> cs.primary; DueTone.Soon -> cs.secondary; else -> cs.onSurface },
+            )
+            k.dueExplanation?.let { WorkingLine(it) }
+        }
+    }
+}
+
+/** Screen reading switches itself off after an app update or a force stop: say so, one tap to fix. */
+@Composable
+private fun ReaderOffBanner() {
+    val context = LocalContext.current
+    var off by remember { mutableStateOf(false) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) off = com.codefathers.knot.capture.assist.ReaderWatch.wasTurnedOff(context)
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    if (!off) return
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        onClick = {
+            context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        },
+        color = cs.secondaryContainer, contentColor = cs.onSecondaryContainer, shape = Radii.card, modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            KnotIcon(KnotIcons.Warning, null, tint = cs.onSecondaryContainer, size = 20.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Screen reading turned off", style = MaterialTheme.typography.titleMedium)
+                Text("Android switches it off after an update. Hold to Knot and Get in, get out need it. Tap to turn it back on.", style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -347,6 +418,10 @@ private fun KnotDetail(k: Knot, repo: KnotRepository?, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss, sheetState = state, shape = Radii.sheet,
         containerColor = MaterialTheme.colorScheme.background,
         dragHandle = { com.codefathers.knot.ui.sheet.SheetHandle() },
+        // a private knot (password, account number) can't be screenshotted or recorded
+        properties = androidx.compose.material3.ModalBottomSheetProperties(
+            securePolicy = if (k.sensitive) androidx.compose.ui.window.SecureFlagPolicy.SecureOn else androidx.compose.ui.window.SecureFlagPolicy.Inherit,
+        ),
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 16.dp).animateContentSize(),
@@ -536,46 +611,15 @@ private fun KnotEditor(k: Knot, onCancel: () -> Unit, onSave: (Knot) -> Unit) {
 }
 
 /** The hero: Knot signs you up, logs you in, or walks you to the cancel button. */
+/** Trials and auto-renewals in one row: how many are running and what cancelling has saved. */
 @Composable
-private fun PilotCard(onPilot: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    Surface(onClick = onPilot, color = cs.inverseSurface, contentColor = cs.inverseOnSurface, shape = Radii.card, modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Get in, get out", style = MaterialTheme.typography.titleLarge)
-                Text(
-                    "Sign up on Spotify, Netflix or any app with a persona. Knot fills it, you type the OTP, and the free trial gets a knot.",
-                    style = MaterialTheme.typography.bodySmall, color = cs.inverseOnSurface.copy(alpha = 0.78f),
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            KnotIcon(KnotIcons.Chevron, null, tint = cs.inverseOnSurface)
-        }
-    }
-}
-
-/** Trials and auto-renewals: what's coming due a month, and what cancelling has saved. */
-@Composable
-private fun SubscriptionsStrip(t: com.codefathers.knot.promise.Trials.Totals, onOpen: (Knot) -> Unit) {
-    if (t.open.isEmpty() && t.cancelled == 0) return
-    KnotCard {
-        Column {
-            Text("Subscriptions", style = MaterialTheme.typography.titleMedium)
-            val parts = listOfNotNull(
-                t.open.size.takeIf { it > 0 }?.let { n -> "$n running" + if (t.monthlyPaise > 0) ", ₹${"%,d".format(t.monthlyPaise / 100)}/month if kept" else "" },
-                t.savedPaise.takeIf { it > 0 }?.let { "saved ₹${"%,d".format(it / 100)}/month by cancelling" }
-                    ?: t.cancelled.takeIf { it > 0 }?.let { "$it cancelled in time" },
-            )
-            Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            for (k in t.open.take(3)) {
-                Text(
-                    "${k.counterparty ?: k.title} · ${k.dueAt?.let { com.codefathers.knot.ui.components.localOf(it).toLocalDate().let { d -> "${d.dayOfMonth} ${d.month.name.take(3).lowercase().replaceFirstChar(Char::uppercase)}" } } ?: ""}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.fillMaxWidth().clickable { onOpen(k) }.heightIn(min = 40.dp).padding(top = 10.dp),
-                )
-            }
-        }
-    }
+private fun SubscriptionsRow(t: com.codefathers.knot.promise.Trials.Totals, onOpen: (Knot) -> Unit) {
+    val parts = listOfNotNull(
+        t.open.size.takeIf { it > 0 }?.let { n -> "$n running" + (t.open.firstOrNull()?.let { k -> ", next ${k.counterparty ?: k.title}" } ?: "") },
+        t.savedPaise.takeIf { it > 0 }?.let { "saved ₹${"%,d".format(it / 100)}/month" }
+            ?: t.cancelled.takeIf { it > 0 }?.let { "$it cancelled in time" },
+    )
+    KnotRow("Free trials", parts.joinToString(" · "), icon = KnotIcons.Clock, onClick = t.open.firstOrNull()?.let { k -> { onOpen(k) } })
 }
 
 private fun refName(kind: String) = when (kind) {
