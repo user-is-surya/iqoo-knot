@@ -1,8 +1,19 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
+
+// Release key lives outside the repo. Its path and passwords come from local.properties
+// (release.storeFile, release.storePassword, release.keyAlias, release.keyPassword), which git ignores.
+// Without them the release APK just comes out unsigned.
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { stream -> load(stream) }
+}
+val releaseStore: File? = localProps.getProperty("release.storeFile")?.let { file(it) }?.takeIf { it.exists() }
 
 android {
     namespace = "com.codefathers.knot"
@@ -28,11 +39,23 @@ android {
         }
     }
 
+    signingConfigs {
+        if (releaseStore != null) {
+            create("release") {
+                storeFile = releaseStore
+                storePassword = localProps.getProperty("release.storePassword")
+                keyAlias = localProps.getProperty("release.keyAlias")
+                keyPassword = localProps.getProperty("release.keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (releaseStore != null) signingConfig = signingConfigs.getByName("release")
         }
     }
 
