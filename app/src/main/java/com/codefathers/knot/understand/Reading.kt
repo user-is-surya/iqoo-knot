@@ -169,8 +169,12 @@ object Reading {
         if (anchors >= 2 && dropped.count { it in setOf("when", "where", "who") } + (if (k.quote != null && part == null) 1 else 0) >= anchors) return null
         val pointed = k.updates?.trim()?.removePrefix("K")?.removePrefix("k")?.toLongOrNull()?.let { id -> open.firstOrNull { it.id == id } }
 
+        // "pay you back 300 ... also the lab record is due Monday": the 300 belongs to the money knot,
+        // not to the lab record read from the same line
+        val moneyKind = type in setOf(CardType.Iou, CardType.Bill, CardType.Refund, CardType.Renewal)
+        val amount = quick.amountPaise?.takeIf { part != null || moneyKind || aboutMoney }
         val d = quick.copy(
-            type = type, direction = dir, title = title, counterparty = who, due = due,
+            type = type, direction = dir, title = title, counterparty = who, due = due, amountPaise = amount,
             filledBy = model, dropped = dropped, modelMillis = millis,
             place = where, speaker = line.speaker, chatTitle = t.chatTitle, sourceIndex = idx,
             dateNote = dateNote, sourceLabel = t.appLabel,

@@ -57,6 +57,16 @@ class SameTest {
         assertEquals(1, Same.mergeInto(listOf(dinner), d("event", "Dinner at Saravana Bhavan T Nagar")).size)
     }
 
+    @Test fun theMoneyStaysOnTheMoneyKnot() {
+        val one = Transcript(
+            listOf(ChatLine("Hey this is Arjun, I will pay you back the 300 rupees on Sunday evening, also the lab record is due Monday 10 am", "Arjun", at(19, 12))),
+            now = at(19, 12), appLabel = "Voice note", chatTitle = null, isChat = false,
+        )
+        fun d(type: String, dir: String, title: String, w: String) = Reading.draft(one, ModelKnot(1, type, dir, title, null, w, null, null, null), emptyList(), "test", 1)!!
+        assertEquals(30000L, d("iou", "owed_to_you", "Arjun pays you back", "Sunday evening").amountPaise)
+        assertNull(d("task", "you_owe", "Submit lab record", "Monday 10 am").amountPaise)
+    }
+
     @Test fun differentRecordsStayApart() {
         val dbms = draft(mk(1, "task", "you_owe", "Submit DBMS record", "naalaiku 10am"))
         val os = draft(mk(3, "task", "you_owe", "Submit OS record", "Monday"))
