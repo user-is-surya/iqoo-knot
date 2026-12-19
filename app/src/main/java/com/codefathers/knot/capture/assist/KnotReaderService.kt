@@ -30,6 +30,7 @@ class KnotReaderService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         active = this
+        ReaderWatch.markOn(this)
         Log.i(TAG, "reader on")
     }
 

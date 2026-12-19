@@ -76,8 +76,13 @@ object Setup {
 
     fun backgroundOk(c: Context): Boolean = c.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(c.packageName)
 
-    fun readerOn(c: Context): Boolean = KnotReaderService.active != null ||
-        (Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "").contains("${c.packageName}/")
+    // the settings string keeps listing the service after an update or force stop even though Android
+    // no longer runs it; the accessibility manager's list only has services that are really bound
+    fun readerOn(c: Context): Boolean = KnotReaderService.active != null || runCatching {
+        c.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+            .getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            .any { it.resolveInfo?.serviceInfo?.packageName == c.packageName }
+    }.getOrDefault(false)
 
     fun assistantOn(c: Context): Boolean = runCatching {
         c.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_ASSISTANT)
