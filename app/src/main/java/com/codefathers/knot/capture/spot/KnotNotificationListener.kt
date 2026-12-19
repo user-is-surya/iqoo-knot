@@ -37,6 +37,12 @@ class KnotNotificationListener : NotificationListenerService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /** On connect, a credit already sitting in the shade (it came while the reader was off) still unties. */
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        runCatching { activeNotifications?.filter { it.packageName in Sms.APPS }?.forEach { onNotificationPosted(it) } }
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val pkg = sbn.packageName ?: return
         if (pkg == packageName) return
@@ -48,6 +54,8 @@ class KnotNotificationListener : NotificationListenerService() {
         fun skip(why: String) = Log.d(TAG, "skip $pkg: $why")
         scope.launch {
             val on = Features.current(this@KnotNotificationListener)
+            // a bank credit can come as RCS chat in Messages: no SMS broadcast, only this notification
+            if (pkg in Sms.APPS && Feature.UntieSms in on) Untie.parse(text, pkg, sbn.postTime)?.let { Untie.onCredit(this@KnotNotificationListener, it); return@launch }
             if (pkg in Spotter.MONEY_APPS) {
                 // banking and UPI apps: only "did money come back?", never a card
                 if (Feature.UntieSms in on) Untie.parse(text, pkg, sbn.postTime)?.let { Untie.onCredit(this@KnotNotificationListener, it) }
@@ -134,5 +142,9 @@ class KnotNotificationListener : NotificationListenerService() {
                 .build()
             runCatching { nm.notify(id, note) }
         }
+    }
+    private object Sms {
+        val APPS = setOf("com.google.android.apps.messaging", "com.samsung.android.messaging", "com.android.mms",
+            "com.android.messaging", "com.vivo.message", "com.android.mms.service", "com.coloros.mms", "com.oneplus.mms")
     }
 }
