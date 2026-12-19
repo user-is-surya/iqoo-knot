@@ -56,6 +56,8 @@
     <!-- "Say it to Knot": recorded and written down on the phone, never kept -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- SMS untie is optional: Knot installs on phones and tablets without telephony -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <!-- brings the sheet back after it steps aside to vote in a poll -->
     <uses-permission android:name="android.permission.REORDER_TASKS" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />

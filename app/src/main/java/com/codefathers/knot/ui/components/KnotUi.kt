@@ -435,7 +435,7 @@ fun ctaColors() = ButtonDefaults.buttonColors(containerColor = Brand.look.cta, c
 /** While this is on screen, no screenshots, screen recordings or recents previews of it. */
 @Composable
 fun SecureScreen() {
-    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity ?: return
+    val activity = androidx.activity.compose.LocalActivity.current ?: return
     androidx.compose.runtime.DisposableEffect(activity) {
         activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         onDispose { activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }

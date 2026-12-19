@@ -60,7 +60,7 @@ object KnotCalls {
      * Snoozed knots stay hidden until the snooze ends, like in the ledger.
      */
     fun dueSoon(open: List<Knot>, now: Long, days: Int, zone: ZoneId = ZoneId.systemDefault()): List<Knot> {
-        val today = LocalDate.ofInstant(Instant.ofEpochMilli(now), zone)
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
         val end = today.plusDays(days.coerceIn(0, 60).toLong() + 1).atStartOfDay(zone).toInstant().toEpochMilli()
         val start = today.atStartOfDay(zone).toInstant().toEpochMilli()
         return open.asSequence()
@@ -74,13 +74,13 @@ object KnotCalls {
     /** A promise whose time has passed. Events and other knots without a direction are just past, not late. */
     fun isLate(k: Knot, now: Long, zone: ZoneId = ZoneId.systemDefault()): Boolean =
         k.status == Status.Open && k.direction != Direction.None && k.dueAt != null &&
-            if (k.dueHasTime) k.dueAt < now else LocalDate.ofInstant(Instant.ofEpochMilli(k.dueAt), zone)
-                .isBefore(LocalDate.ofInstant(Instant.ofEpochMilli(now), zone))
+            if (k.dueHasTime) k.dueAt < now else Instant.ofEpochMilli(k.dueAt).atZone(zone).toLocalDate()
+                .isBefore(Instant.ofEpochMilli(now).atZone(zone).toLocalDate())
 
     fun dueSummary(list: List<Knot>, now: Long, days: Int, zone: ZoneId = ZoneId.systemDefault()): String {
         val late = list.count { isLate(it, now, zone) }
         val upcoming = list.size - late
-        val until = fmtDay(LocalDate.ofInstant(Instant.ofEpochMilli(now), zone).plusDays(days.coerceIn(0, 60).toLong()))
+        val until = fmtDay(Instant.ofEpochMilli(now).atZone(zone).toLocalDate().plusDays(days.coerceIn(0, 60).toLong()))
         val head = when (upcoming) {
             0 -> "Nothing due by $until"
             1 -> "1 thing due by $until"
