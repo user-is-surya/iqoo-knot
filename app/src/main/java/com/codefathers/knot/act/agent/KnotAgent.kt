@@ -227,6 +227,8 @@ object KnotAgent {
         persona: com.codefathers.knot.act.fill.Profile,
         pkg: String?,
         url: String?,
+        /** Open this exact screen (package to class) instead, for our own Demo Shop. */
+        component: Pair<String, String>? = null,
         onFinish: (finished: Boolean) -> Unit = {},
     ) {
         val svc = KnotReaderService.active
@@ -245,7 +247,7 @@ object KnotAgent {
         job = scope.launch {
             try {
                 ov.step(0, "Opening $appName")
-                if (!openTarget(svc, pkg, url)) { ov.done("Couldn't open $appName."); onFinish(false); return@launch }
+                if (!openTarget(svc, pkg, url, component)) { ov.done("Couldn't open $appName."); onFinish(false); return@launch }
                 delay(1800)
                 val tapped = HashSet<String>()
                 var lastSig = ""; var stuck = 0; var handedFinal = false; var steps = 0
@@ -319,7 +321,8 @@ object KnotAgent {
         Lab.logAsync("agent", null, title, how)
     }
 
-    private suspend fun openTarget(svc: AccessibilityService, pkg: String?, url: String?): Boolean {
+    private fun openTarget(svc: AccessibilityService, pkg: String?, url: String?, component: Pair<String, String>? = null): Boolean {
+        component?.let { (p, c) -> return runCatching { svc.startActivity(Intent().setClassName(p, c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)); true }.getOrDefault(false) }
         val launch = pkg?.let { svc.packageManager.getLaunchIntentForPackage(it) }
         val intent = launch ?: url?.let { Intent(Intent.ACTION_VIEW, android.net.Uri.parse(it)) } ?: return false
         return runCatching { svc.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)

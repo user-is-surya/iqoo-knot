@@ -30,7 +30,7 @@ es          1   0/1 (0%)     0/1     0/1     -       1/1     -
 fr          1   1/1 (100%)   1/1     1/1     -       1/1     -
 de          1   1/1 (100%)   1/1     1/1     -       1/1     -
 all        40   19/40 (47%)  19/36   24/33   9/12    31/33   2/4
-avg 1.9 ms per message on the PC
+avg 0.6 ms per message on the PC
 
 gemma-gemma-4-e2b-gpu-sm-m356b, messages.txt (85 messages, on the phone)
 lang        n   all-right    type    dir     amount  due     scam
