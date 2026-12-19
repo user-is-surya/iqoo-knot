@@ -100,7 +100,13 @@ fun AskScreen(onBack: () -> Unit, onOpenKnot: (Long) -> Unit) {
                 }
             }
             Log.i(TAG, "kind=${Ask.kind(question)} sources=${a.sources.size} exact=${a.exact} ms=${System.currentTimeMillis() - t0}")
-            answer = a; busy = false
+            // an answer from a private knot (a Wi-Fi password) shows only after the fingerprint or screen lock
+            if (com.codefathers.knot.knots.PrivateKnots.anyLocked(a.sources)) {
+                com.codefathers.knot.knots.PrivateKnots.unlock(context) { ok ->
+                    answer = if (ok) a else AskAnswer("That's in a private knot. Unlock to see it.", emptyList(), true)
+                    busy = false
+                }
+            } else { answer = a; busy = false }
         }
     }
 

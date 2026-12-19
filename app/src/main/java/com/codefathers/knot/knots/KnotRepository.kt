@@ -29,7 +29,7 @@ class KnotRepository(private val dao: KnotDao, private val log: ActivityDao, val
 
     suspend fun tie(knot: Knot): Long {
         val now = System.currentTimeMillis()
-        val id = dao.insert(knot.copy(createdAt = now, updatedAt = now))
+        val id = dao.insert(PrivateKnots.mark(knot).copy(createdAt = now, updatedAt = now))
         dao.get(id)?.let { Reminders.schedule(KnotApp.instance, it) }
         Log.i(TAG, "tie id=$id type=${knot.type} dir=${knot.direction} due=${knot.dueAt != null} by=${knot.filledBy}")
         log("tie", id, knot.title, listOfNotNull(knot.type.label, knot.sourceLabel?.let { "from $it" }).joinToString(", "))
@@ -103,6 +103,13 @@ class KnotRepository(private val dao: KnotDao, private val log: ActivityDao, val
 
     suspend fun openOwedWithAmount() = dao.openOwedWithAmount()
     suspend fun openWithDue() = dao.openWithDue()
+
+    /** Private on or off; keeps everything else (a snooze too) as it is. */
+    suspend fun setPrivate(id: Long, private: Boolean) {
+        val k = dao.get(id) ?: return
+        dao.update(k.copy(sensitive = private, updatedAt = System.currentTimeMillis()))
+        log(if (private) "made_private" else "made_open", id, if (private) null else k.title)
+    }
 
     suspend fun askable(limit: Int = 500) = dao.askable(limit)
 

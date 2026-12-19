@@ -134,8 +134,16 @@ fun LedgerScreen(openId: Long? = null, onOpened: () -> Unit = {}, onSettings: ()
     }
 
     open?.let { first ->
-        val live by remember(first.id, repo) { repo?.observe(first.id) ?: flowOf(first) }.collectAsState(first)
-        KnotDetail(live ?: first, repo, onDismiss = { open = null })
+        // a private knot asks for the fingerprint or screen lock first
+        val lockContext = LocalContext.current
+        var unlocked by remember(first.id) { mutableStateOf(!com.codefathers.knot.knots.PrivateKnots.isLocked(first)) }
+        LaunchedEffect(first.id) {
+            if (!unlocked) com.codefathers.knot.knots.PrivateKnots.unlock(lockContext) { ok -> if (ok) unlocked = true else open = null }
+        }
+        if (unlocked) {
+            val live by remember(first.id, repo) { repo?.observe(first.id) ?: flowOf(first) }.collectAsState(first)
+            KnotDetail(live ?: first, repo, onDismiss = { open = null })
+        }
     }
 }
 
@@ -196,8 +204,9 @@ private fun KnotRow(k: Knot, onClick: () -> Unit) {
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(k.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val meta = listOfNotNull(k.counterparty, k.amountPaise?.let(::rupees), k.sourceLabel?.let { "from $it" })
+                val hidden = com.codefathers.knot.knots.PrivateKnots.isLocked(k)
+                Text(if (hidden) "Private knot" else k.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val meta = if (hidden) listOf("Locked. Tap and unlock to see it") else listOfNotNull(k.counterparty, k.amountPaise?.let(::rupees), k.sourceLabel?.let { "from $it" })
                 if (meta.isNotEmpty()) {
                     Text(meta.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
@@ -370,6 +379,11 @@ private fun KnotDetail(k: Knot, repo: KnotRepository?, onDismiss: () -> Unit) {
                     )
                 }
             }
+            // private: behind the fingerprint, hidden on the widget and in replies
+            AssistChip(
+                onClick = { scope.launch { repo?.let { r -> withContext(Dispatchers.IO) { r.setPrivate(k.id, !k.sensitive) } } } },
+                label = { Text(if (k.sensitive) "Private · make it open" else "Make private") },
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = { editing = true }, modifier = Modifier.heightIn(min = 52.dp), shape = RoundedCornerShape(16.dp)) { Text("Edit") }
                 OutlinedButton(

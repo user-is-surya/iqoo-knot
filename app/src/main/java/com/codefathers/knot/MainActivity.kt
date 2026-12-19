@@ -2,7 +2,7 @@ package com.codefathers.knot
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
@@ -12,7 +12,8 @@ import com.codefathers.knot.ui.settings.SettingsScreen
 import com.codefathers.knot.ui.ask.AskScreen
 import com.codefathers.knot.ui.theme.KnotTheme
 
-class MainActivity : ComponentActivity() {
+// FragmentActivity: the fingerprint prompt for private knots needs one
+class MainActivity : FragmentActivity() {
     /** A knot to open, when we came here from its reminder. */
     private val openId = mutableStateOf<Long?>(null)
     private val screen = mutableStateOf("ledger")
