@@ -168,11 +168,12 @@ fun PilotScreen(onBack: () -> Unit, start: String? = null, onEditPersonas: () ->
                     onClick = {
                         val s = service
                         val p = personas.getOrElse(persona) { personas.first() }
-                        val site = other.trim().takeIf { it.isNotBlank() && s == null }?.let { if (it.startsWith("http")) it else "https://$it" }
+                        // a typed website wins over the app: the app may already be signed in to someone else
+                        val site = other.trim().takeIf { it.isNotBlank() && ('.' in it || s == null) }?.let { if (it.startsWith("http")) it else "https://$it" }
                         val (pkg, url) = when (goal) {
-                            Goal.SignUp -> s?.pkg to (s?.signUpUrl ?: site)
-                            Goal.LogIn -> s?.pkg to (s?.logInUrl ?: site)
-                            Goal.Cancel -> null to (s?.cancelUrl ?: site ?: Services.playSubscriptions(s?.pkg))
+                            Goal.SignUp -> if (site != null) null to site else s?.pkg to s?.signUpUrl
+                            Goal.LogIn -> if (site != null) null to site else s?.pkg to s?.logInUrl
+                            Goal.Cancel -> null to (site ?: s?.cancelUrl ?: Services.playSubscriptions(s?.pkg))
                         }
                         val tieIt = goal == Goal.SignUp && trial
                         val pricePaise = price.toLongOrNull()?.times(100)

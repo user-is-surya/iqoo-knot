@@ -72,6 +72,12 @@ class ExtractorsTest {
         assertTrue(e.contains(Kind.Phone to "+91 98765 43210"))
     }
 
+    @Test fun wifiNameAfterALabel() {
+        val e = kinds("Priya home wifi - name: PriyaHome_5G, password: mango2026")
+        assertTrue(e.toString(), e.contains(Kind.WifiName to "PriyaHome_5G"))
+        assertTrue(e.toString(), e.none { it.first == Kind.WifiName && it.second.startsWith("name") })
+    }
+
     @Test fun wifiPasswordWithoutColon() {
         val e = kinds("Rahul home wifi: Rahul_Home_5G password mango@1234")
         assertTrue(e.toString(), e.contains(Kind.WifiName to "Rahul_Home_5G"))

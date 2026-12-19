@@ -23,10 +23,18 @@ data class UiNode(
     /** What a box asks for, the same way Knot Fill decides it. */
     val slot: Slot? get() = if (!editable) null else if (password) Slot.Blocked else
         FieldClassifier.classify(FieldInfo(idEntry = viewId.substringAfter('/').ifBlank { null }, hint = hint.ifBlank { null }, label = label.ifBlank { null }, inputType = inputType))
+            // "name@domain.com" as the example: it wants an email
+            ?: if (EXAMPLE_EMAIL.containsMatchIn(hint) || USER_ID.containsMatchIn(viewId)) Slot.Email else null
 
     /** A box counts as empty when it shows nothing, or only its own hint. */
     val empty: Boolean get() = editable && (text.isBlank() || text == hint)
     val words: String get() = text.ifBlank { hint }
+
+    private companion object {
+        val EXAMPLE_EMAIL = Regex("\\S@\\S+\\.\\S")
+        // a login box named "username" / "login" takes the email on nearly every Indian service
+        val USER_ID = Regex("(?i)(?:^|[/_.-])(?:username|user_?id|login(?:_?id)?|identifier|email_?or_?phone)$")
+    }
 }
 
 enum class Goal(val verb: String) { SignUp("sign up"), LogIn("log in"), Cancel("cancel") }
@@ -38,7 +46,8 @@ sealed interface Move {
     data class Tap(val id: Int, override val why: String) : Move
     data class Scroll(override val why: String = "Looking further down") : Move
     /** Knot stops and points at [id]: an OTP, a password, a captcha, or a final button. */
-    data class YourTurn(override val why: String, val id: Int? = null) : Move
+    /** [leave]: wait until you've left this screen (a login), not just typed. [last]: the end of the walk. */
+    data class YourTurn(override val why: String, val id: Int? = null, val leave: Boolean = false, val last: Boolean = false) : Move
     data class Done(override val why: String) : Move
 }
 
@@ -89,9 +98,15 @@ object Pilot {
             return Move.YourTurn("Read and tick this yourself if you agree.", it.id)
         }
         val buttons = screen.filter { it.clickable && !it.editable && !it.checkable && it.words.isNotBlank() }
-        val typed = boxes.any { !it.empty }
+        // a box Knot just typed into counts even if the screen read still shows it empty
+        val typed = boxes.any { !it.empty || it.slot?.let { sl -> filledKey(sl) in tapped } == true }
         // 4. a final button: point at it and stop
         if (typed) {
+            // "Sign up with phone number" / "with Google" is another way in, never the form's last button
+            // on a log-in page "Sign up" is the way out, and on a sign-up page "Log in" is: neither is this form's button
+            val away = if (goal == Goal.LogIn) SIGNUP_ENTRY else LOGIN_ENTRY
+            val buttons = buttons.filterNot { b -> val w = b.words.lowercase()
+                ALT_ROUTE.containsMatchIn(w) || SOCIAL.containsMatchIn(w) || away.any { it.containsMatchIn(w) } && !NEXT.matches(w.trim()) }
             buttons.firstOrNull { isFinal(it.words) }?.let { return Move.YourTurn("All filled. Check it and press \"${it.words}\" yourself.", it.id) }
             buttons.firstOrNull { NEXT.matches(it.words.trim().lowercase()) && it.key() !in tapped }?.let { return Move.Tap(it.id, "Going to the next step") }
             // the rest of the form (and its final button) is further down
@@ -110,12 +125,12 @@ object Pilot {
         val all = screen.joinToString(" ") { it.words }.lowercase()
         // cancelling never needs typing: a box on screen means a login (or a search) stands in the way
         if (screen.any { it.editable } && !NO_SUBS.containsMatchIn(all))
-            return Move.YourTurn("Log in here first. I'll carry on to the cancel button after.")
+            return Move.YourTurn("Log in here first. I'll carry on to the cancel button after.", leave = true)
         if (NO_SUBS.containsMatchIn(all) && screen.none { CANCEL_FINAL.containsMatchIn(it.words.lowercase()) })
             return Move.Done("Nothing to cancel here: no subscription on this account. If you pay for it somewhere else (the website, your UPI autopay), cancel it there.")
         val buttons = screen.filter { it.clickable && it.words.isNotBlank() }
         buttons.firstOrNull { CANCEL_FINAL.containsMatchIn(it.words.lowercase()) }
-            ?.let { return Move.YourTurn("Here it is. Press \"${it.words}\" yourself if you want out.", it.id) }
+            ?.let { return Move.YourTurn("Here it is. Press \"${it.words}\" yourself if you want out.", it.id, last = true) }
         for (rx in CANCEL_PATH) buttons.firstOrNull { rx.containsMatchIn(it.words.lowercase()) && it.key() !in tapped && !isFinal(it.words) }
             ?.let { return Move.Tap(it.id, "Opening \"${it.words}\"") }
         return null
@@ -193,6 +208,7 @@ object Pilot {
     private val PASSWORD = Regex("password|passcode|\\bpin\\b|mpin")
     private val TERMS = Regex("agree|terms|privacy|consent|accept|i have read")
     private val TEN = Regex("10.?digit|mobile")
+    private val ALT_ROUTE = Regex("\\bwith (?:your )?(?:phone|mobile|email|e-mail|google|apple|facebook|microsoft|otp)|\\binstead\\b|another way|other options")
     private val NEXT = Regex("next|continue|proceed|go|done|ok|okay|skip|not now|later|maybe later|no thanks|close|got it|›|>|→")
     private val FINAL_MORE = Regex("\\b(create|start (?:my |your )?(?:free )?trial|try (?:it )?free|subscribe|get premium|join now|verify|place|order|claim|redeem|purchase|upgrade|start membership|start plan)\\b")
     private val SOCIAL = Regex("google|facebook|apple|truecaller|microsoft|x\\.com|twitter")
@@ -201,6 +217,13 @@ object Pilot {
         "^sign ?up(?: free| for free| now)?$", "^create (?:an? |your )?(?:amazon |new )?account$", "^register(?: now)?$",
         "new (?:user|customer|to)", "^get started$", "^join(?: free| now)?$", "^start here", "^sign in or sign up$", "^login or sign ?up$",
     )
+    private val ALREADY = Regex("already (?:linked|registered|in use|exists|taken|have an account)|account already exists|is already (?:registered|in use|taken)|email (?:is )?taken", RegexOption.IGNORE_CASE)
+
+    /** Sign-up found the email already has an account: the way to log in instead, if the page shows one. */
+    fun alreadyHasAccount(screen: List<UiNode>): Boolean = screen.any { ALREADY.containsMatchIn("${it.text} ${it.label}") }
+    fun logInButton(screen: List<UiNode>): UiNode? =
+        screen.filter { it.clickable && !it.editable }.firstOrNull { b -> LOGIN_ENTRY.any { it.containsMatchIn(b.words.lowercase()) } && !SOCIAL.containsMatchIn(b.words.lowercase()) }
+
     private val LOGIN_ENTRY = rx(
         "^log ?in$", "^sign ?in$", "already have an account", "i have an account", "log ?in with (?:e-?mail|phone|password)",
         "continue with (?:e-?mail|phone|mobile)", "use (?:e-?mail|phone)", "sign in or sign up", "login or sign ?up",

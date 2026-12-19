@@ -121,7 +121,7 @@ object Extractors {
     private val URL = Regex("(?:https?://|www\\.)[^\\s<>\"]+", RegexOption.IGNORE_CASE)
     private val WIFI_QR = Regex("WIFI:(?:[^;]*;)*?S:([^;]+);(?:[^;]*;)*?(?:P:([^;]*);)?")
     private val WIFI_CONTEXT = Regex("wi-?fi|ssid|hotspot|network", RegexOption.IGNORE_CASE)
-    private val WIFI_NAME = Regex("(?:ssid|wi-?fi(?:\\s*name)?|network(?:\\s*name)?)\\s*(?:is|:|-|=)\\s*\"?([^\\s\",]{2,32})", RegexOption.IGNORE_CASE)
+    private val WIFI_NAME = Regex("(?:ssid|wi-?fi(?:\\s*name)?|network(?:\\s*name)?)\\s*(?:is|:|-|=)\\s*(?:(?:name|ssid)\\s*(?:is|:|-|=)\\s*)?\"?([^\\s\",:]{2,32}+)(?![:=])", RegexOption.IGNORE_CASE)
     private val WIFI_PASS_BARE = Regex("(?:password|passwd|pwd|pass)\\s+\"?((?=[^\\s\",]*[\\d@#$%&*!_])[^\\s\",]{4,63})", RegexOption.IGNORE_CASE)
     private val WIFI_PASS = Regex("(?:password|passwd|pwd|pass(?:word)?|key)\\s*(?:is|:|-|=)\\s*\"?([^\\s\",]{4,63})", RegexOption.IGNORE_CASE)
 }

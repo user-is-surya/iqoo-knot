@@ -79,5 +79,9 @@ object FollowUp {
     const val REWRITE_SYSTEM = "Rewrite the draft message in the same language, script and tone as the earlier message from this person. " +
         "Keep every name, number, date and order ID exactly. Output only the rewritten message."
     const val TRANSLATE_SYSTEM = "Translate the message into simple English. It may be Tamil, Hindi, Tanglish, Hinglish or another language. " +
-        "Keep names, numbers, dates and IDs exactly as written. Output only the English version."
+        "Keep names, numbers, dates and IDs exactly as written, and keep every time word (today, tomorrow, by when). " +
+        "Romanized words to know: Tamil mani = o'clock, naalaiku/naale = tomorrow, inniki = today, iruku = there is, " +
+        "marakaama = don't forget, kondu vaa = bring, machi/da = buddy; Hindi baje = o'clock, kal = tomorrow (or yesterday), " +
+        "parso = day after tomorrow, aaj = today, bhej dena = send it. " +
+        "Example: \"naalaiku 5 mani ku meeting iruku\" -> \"There's a meeting tomorrow at 5 o'clock.\" Output only the English version."
 }

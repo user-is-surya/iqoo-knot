@@ -250,15 +250,27 @@ object KnotAgent {
                 if (!openTarget(svc, pkg, url, component)) { ov.done("Couldn't open $appName."); onFinish(false); return@launch }
                 delay(1800)
                 val tapped = HashSet<String>()
+                // sign-up turns into log-in when the email already has an account
+                var goal = goal; var switched = false
                 var lastSig = ""; var stuck = 0; var handedFinal = false; var steps = 0
                 // only a tap or scroll that changed nothing counts as stuck (typing doesn't change the screen's shape)
                 var lastMoved = false
+                // a typed box or a pressed button: without one, "done" means you were already in and no account was made
+                var acted = false
                 while (steps < MAX_PILOT_STEPS) {
                     val (nodes, targets) = snapshot(svc)
                     if (nodes.isEmpty()) { delay(500); steps++; continue }
                     val sig = Pilot.signature(nodes)
                     stuck = if (sig == lastSig && lastMoved) stuck + 1 else if (sig != lastSig) 0 else stuck
                     lastSig = sig
+                    if (goal == Goal.SignUp && Pilot.alreadyHasAccount(nodes)) {
+                        goal = Goal.LogIn; switched = true; tapped.removeAll { !it.startsWith("slot:") }
+                        Log.i(TAG, "pilot: account exists, logging in instead")
+                        Lab.logAsync("agent", null, title, "account exists, logging in instead")
+                        Pilot.logInButton(nodes)?.let { b -> targets[b.id]?.let { press(it) } }
+                        ov.step(steps, "You already have an account. Logging you in instead.")
+                        steps++; delay(2500); continue
+                    }
                     var move: Move? = if (stuck >= 2) null else Pilot.next(nodes, goal, persona, tapped)
                     if (move == null && handedFinal && nodes.none { it.editable }) move = Move.Done(if (goal == Goal.Cancel) "Done. I'll keep the knot till you tell me it's cancelled." else "You're in.")
                     if (move == null) move = askGemma(app, goal, appName, nodes, tapped)
@@ -266,18 +278,19 @@ object KnotAgent {
                     lastMoved = move is Move.Tap || move is Move.Scroll
                     pilotNote = move.why
                     ov.step(steps, move.why)
-                    Log.i(TAG, "pilot ${goal.name} step ${steps + 1}: ${move.javaClass.simpleName} ${move.why}")
+                    Log.i(TAG, "pilot ${goal.name} step ${steps + 1}: ${move.javaClass.simpleName} ${move.why} | boxes " +
+                        nodes.filter { it.editable }.joinToString { "${it.slot ?: "?"}${if (it.empty) "" else "*"}" } + " | ${nodes.size} nodes")
                     when (move) {
                         is Move.Fill -> {
                             val box = targets[move.id]
-                            tapped += Pilot.filledKey(move.slot)
+                            tapped += Pilot.filledKey(move.slot); acted = true
                             if (box != null && !box.isPassword && typeInto(box, move.value)) Lab.logAsync("agent", null, title, "typed your ${move.slot.label}")
                         }
                         is Move.Tap -> {
                             val n = targets[move.id]
                             tapped += nodes.first { it.id == move.id }.words.lowercase().trim()
                             if (n != null && !Pilot.isFinal(nodes.first { it.id == move.id }.words)) {
-                                press(n); Lab.logAsync("agent", null, title, move.why)
+                                press(n); acted = true; Lab.logAsync("agent", null, title, move.why)
                             }
                             delay(900)
                         }
@@ -289,19 +302,23 @@ object KnotAgent {
                             val target = move.id?.let { targets[it] }
                             val r = Rect().also { target?.getBoundsInScreen(it) }
                             handedFinal = handedFinal || (target != null && Pilot.isFinal(nodes.first { it.id == move.id }.words)) ||
-                                goal == Goal.Cancel
+                                (goal == Goal.Cancel && move.last)
                             Lab.logAsync("agent", null, title, "your turn: ${move.why}")
-                            val carried = waitForYou(svc, ov, move.why, if (!r.isEmpty) r else null, Pilot.state(nodes))
+                            val carried = waitForYou(svc, ov, move.why, if (!r.isEmpty) r else null, Pilot.state(nodes), move.leave)
                             if (!carried) { stopPilot(title, "left with you"); onFinish(false); return@launch }
+                            acted = true
                             tapped.removeAll { !it.startsWith("slot:") }; stuck = 0; lastSig = ""
-                            if (goal == Goal.Cancel) {
+                            if (goal == Goal.Cancel && move.last) {
                                 ov.done("Over to you. Tell me in Knot if it's cancelled and I'll untie the knot.")
                                 onFinish(true); return@launch
                             }
                         }
                         is Move.Done -> {
-                            Lab.logAsync("agent", null, title, "done: ${move.why}")
-                            ov.done(move.why); onFinish(true); return@launch
+                            val already = !acted && goal == Goal.SignUp
+                            val why = if (already) "You're already signed in on $appName, so there's no new account and no trial to tie." else move.why
+                            Lab.logAsync("agent", null, title, "done: $why")
+                            // "nothing to cancel" or "already in" isn't a finish: no trial knot, no "did you cancel?"
+                            ov.done(why); onFinish(acted && !switched && !(goal == Goal.Cancel && !handedFinal)); return@launch
                         }
                     }
                     steps++
@@ -334,8 +351,17 @@ object KnotAgent {
     private fun openTarget(svc: AccessibilityService, pkg: String?, url: String?, component: Pair<String, String>? = null): Boolean {
         component?.let { (p, c) -> return runCatching { svc.startActivity(Intent().setClassName(p, c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)); true }.getOrDefault(false) }
         val launch = pkg?.let { svc.packageManager.getLaunchIntentForPackage(it) }
-        val intent = launch ?: url?.let { Intent(Intent.ACTION_VIEW, android.net.Uri.parse(it)) } ?: return false
+        val intent = launch ?: url?.let { Intent(Intent.ACTION_VIEW, android.net.Uri.parse(it)).also { v -> browser(svc)?.let(v::setPackage) } } ?: return false
         return runCatching { svc.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true }.getOrDefault(false)
+    }
+
+    /** The default browser, so a web link isn't taken over by an app that's signed in to someone else. */
+    private fun browser(ctx: Context): String? {
+        val pm = ctx.packageManager
+        val probe = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE)
+        val def = pm.resolveActivity(probe, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        if (def != null && def != "android" && !def.contains("resolver")) return def
+        return pm.queryIntentActivities(probe, 0).map { it.activityInfo.packageName }.firstOrNull { b -> BROWSERS.any { b.startsWith(it) } }
     }
 
     private suspend fun askGemma(app: Context, goal: Goal, appName: String, nodes: List<UiNode>, tapped: Set<String>): Move? {
@@ -348,7 +374,7 @@ object KnotAgent {
     }
 
     /** Waits for you: the screen changes (you pressed or typed), or you tap Carry on. */
-    private suspend fun waitForYou(svc: AccessibilityService, ov: Overlay, say: String, target: Rect?, sig: String): Boolean {
+    private suspend fun waitForYou(svc: AccessibilityService, ov: Overlay, say: String, target: Rect?, sig: String, leave: Boolean = false): Boolean {
         var carry = false; var stop = false
         ov.turn(say, target, onCarry = { carry = true }, onStop = { stop = true })
         val until = System.currentTimeMillis() + YOUR_TURN_MS
@@ -357,7 +383,9 @@ object KnotAgent {
             if (carry) { ov.clearTurn(); return true }
             delay(700)
             val now = snapshot(svc).first
-            if (now.isNotEmpty() && Pilot.state(now) != sig) {
+            // a login: wait till its boxes are gone, so a page that's still loading doesn't count as you being done
+            val moved = if (leave) now.isNotEmpty() && now.none { it.editable } else now.isNotEmpty() && Pilot.state(now) != sig
+            if (moved) {
                 // let you finish typing a whole OTP before Knot moves
                 if (changedAt == 0L) changedAt = System.currentTimeMillis()
                 if (System.currentTimeMillis() - changedAt > 1500) { ov.clearTurn(); return true }
@@ -375,6 +403,17 @@ object KnotAgent {
     private suspend fun typeInto(box: AccessibilityNodeInfo, value: String): Boolean {
         bringIntoView(box)
         box.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        // web pages (React and co) drop text set from outside: paste it like a keyboard would, then clear the clipboard
+        if (box.packageName?.toString() in BROWSERS) {
+            box.performAction(AccessibilityNodeInfo.ACTION_CLICK); delay(250)
+            box.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "") })
+            val clip = com.codefathers.knot.KnotApp.instance.getSystemService(android.content.ClipboardManager::class.java)
+            clip?.setPrimaryClip(android.content.ClipData.newPlainText("knot", value))
+            val pasted = box.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+            delay(300)
+            runCatching { if (android.os.Build.VERSION.SDK_INT >= 28) clip?.clearPrimaryClip() }
+            if (pasted) return true
+        }
         val chunk = maxOf(1, value.length / 10)
         var end = 0
         while (end < value.length) {
@@ -403,7 +442,10 @@ object KnotAgent {
         var lastText = ""
         // in a browser, only the page counts: never the address bar, tabs or the browser's own menus
         val all = flat(root)
-        val page = if (root.packageName?.toString() in BROWSERS) all.firstOrNull { it.className?.contains("WebView") == true }?.let { flat(it) } else null
+        val browser = root.packageName?.toString() in BROWSERS
+        val page = if (browser) all.firstOrNull { it.className?.contains("WebView") == true }?.let { flat(it) } else null
+        // a browser still loading has no page yet: wait, never read its address bar as a form
+        if (browser && page == null) return emptyList<UiNode>() to emptyMap()
         for (n in page ?: all) {
             if (!n.isVisibleToUser) continue
             val own = label(n)
@@ -421,7 +463,10 @@ object KnotAgent {
                 }
                 n.isClickable -> {
                     val words = own.ifBlank { childText(n) }
-                    if (words.isBlank()) continue
+                    // a clickable wrapper around a whole page (React's __next) isn't a button: skip it, keep its labels
+                    if (words.isBlank() || words.length > 60) continue
+                    // a web page's <label> is clickable (it focuses its box) but it still names the box under it
+                    if (n.className?.contains("Button") != true && words.length <= 40) lastText = words.take(80)
                     out += UiNode(out.size, text = words, clickable = true, viewId = n.viewIdResourceName.orEmpty())
                     targets[out.size - 1] = n; claimed += n
                 }

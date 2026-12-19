@@ -82,12 +82,47 @@ class PilotTest {
         assertTrue(Pilot.next(s, Goal.SignUp, me) is Move.YourTurn)
     }
 
+    @Test fun spotifyWebSignUpFillsEmail() {
+        val s = listOf(UiNode(0, text = "Sign up to start listening"), UiNode(1, text = "Email address"),
+            UiNode(2, hint = "name@domain.com", viewId = "username", label = "Email address", editable = true, clickable = true),
+            btn(3, "Next"), btn(4, "Sign up with phone number"), btn(5, "Sign up with Google"), btn(6, "Sign up with Apple"), btn(7, "Log in"))
+        val m = Pilot.next(s, Goal.SignUp, me)
+        assertTrue(m.toString(), m is Move.Fill && m.slot == Slot.Email)
+        val m2 = Pilot.next(s, Goal.SignUp, me, setOf(Pilot.filledKey(Slot.Email)))
+        assertTrue(m2.toString(), m2 is Move.Tap && m2.id == 3)
+    }
+
+    @Test fun webBoxWithoutLabelStillFillsEmail() {
+        val s = listOf(UiNode(0, text = "Email address"), UiNode(1, hint = "name@domain.com", viewId = "username", editable = true, clickable = true), btn(2, "Next"))
+        val m = Pilot.next(s, Goal.SignUp, me)
+        assertTrue(m.toString(), m is Move.Fill && m.slot == Slot.Email)
+    }
+
+    @Test fun existingAccountSwitchesToLogIn() {
+        val s = listOf(UiNode(0, text = "This address is already linked to an existing account. To continue, log in."), btn(1, "Next"), btn(2, "Log in"))
+        assertTrue(Pilot.alreadyHasAccount(s)); assertEquals(2, Pilot.logInButton(s)?.id)
+    }
+
+    @Test fun spotifyLoginBoxIsEmail() {
+        for (lab in listOf("Email", "", "Welcome back")) for (it in listOf(0, 0x21, 0xd1)) {
+            val b = UiNode(1, hint = "Error: Please enter your email address.", viewId = "username", label = lab, editable = true, inputType = it)
+            assertEquals("label=$lab type=$it", Slot.Email, b.slot)
+        }
+    }
+
+    @Test fun logInPressesContinueNotSignUp() {
+        val s = listOf(UiNode(0, text = "Welcome back"), UiNode(1, text = "imsurya@x.com", label = "Email", viewId = "username", editable = true),
+            btn(2, "Continue"), btn(3, "Continue with phone number"), btn(4, "Continue with Google"), UiNode(5, text = "Don't have an account?"), btn(6, "Sign up"))
+        val m = Pilot.next(s, Goal.LogIn, me, setOf(Pilot.filledKey(Slot.Email)))
+        assertTrue(m.toString(), m is Move.Tap && m.id == 2)
+    }
+
     @Test fun cancelWalksThenPoints() {
         val home = listOf(btn(0, "Home"), btn(1, "Search"), btn(2, "Account"))
         assertEquals(2, (Pilot.next(home, Goal.Cancel, me) as Move.Tap).id)
         val plan = listOf(UiNode(0, text = "Spotify Premium Individual"), btn(1, "Change plan"), btn(2, "Cancel subscription"))
         val m = Pilot.next(plan, Goal.Cancel, me)
-        assertTrue(m is Move.YourTurn); assertEquals(2, (m as Move.YourTurn).id)
+        assertTrue(m is Move.YourTurn); assertEquals(2, (m as Move.YourTurn).id); assertTrue(m.last)
     }
 
     @Test fun stateChangesWhenYouTypeOrTick() {
@@ -120,7 +155,8 @@ class PilotTest {
 
     @Test fun cancelOnSpotifyLoginIsYourTurn() {
         val s = listOf(UiNode(0, text = "Welcome back"), box(1, "", label = "Email"), btn(2, "Continue"), btn(3, "Continue with Google"))
-        assertTrue(Pilot.next(s, Goal.Cancel, me) is Move.YourTurn)
+        val m = Pilot.next(s, Goal.Cancel, me)
+        assertTrue(m is Move.YourTurn && m.leave && !m.last)
     }
 
     @Test fun cancelWithNoSubscriptionsIsDone() {
