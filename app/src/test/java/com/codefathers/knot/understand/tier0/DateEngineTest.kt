@@ -176,4 +176,11 @@ class DateEngineTest {
         assertEquals(LocalTime.of(19, 0), due("நாளை மாலை 7 மணிக்கு", fri18)!!.time)
         assertEquals(LocalTime.of(10, 0), due("আগামীকাল সকাল 10টায়", fri18)!!.time)
     }
+
+    @Test fun sameWeekdayAsTheMessageIsToday() {
+        val sat = msg(2026, 12, 19) // a Saturday
+        assertEquals(LocalDate.of(2026, 12, 19), due("party at 7 pm Saturday", sat)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 26), due("next Saturday", sat)!!.date)
+        assertEquals(LocalDate.of(2026, 12, 20), due("by Sunday", sat)!!.date)
+    }
 }

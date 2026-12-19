@@ -174,10 +174,16 @@ object DateEngine {
             if (!PRE_WEEKDAY.containsMatchIn(m.groupValues[0])) return null
         }
         val today = base.at.toLocalDate()
+        val dayName = dow.getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH)
+        // "7 pm Saturday" written on a Saturday means today; "next Saturday" means the one after
+        if (today.dayOfWeek == dow && qualifier != "next" && qualifier != "coming") {
+            return DueMention(m.range.first, m.range.last + 1, m.value.trim(), today, null, DueMention.Kind.Weekday,
+                "$dayName, written on a $dayName = today, ${fmtDay(today)}")
+        }
         val d = today.with(TemporalAdjusters.next(dow))
         val label = when (qualifier) { "next" -> "Next"; "this" -> "This"; "coming" -> "Coming"; else -> "The next" }
         return DueMention(m.range.first, m.range.last + 1, m.value.trim(), d, null, DueMention.Kind.Weekday,
-            "$label ${dow.getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH)} after ${fmtDay(today)} = ${fmtDay(d)}")
+            "$label $dayName after ${fmtDay(today)} = ${fmtDay(d)}")
     }
 
     /** A weekday written in an Indian or other language: the next one after today. */
