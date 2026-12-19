@@ -102,6 +102,8 @@ data class Draft(
  * this (see [Reading]); this is also the fallback when there is no model.
  */
 object Understand {
+    private val PROMISED = Regex("(?i)\\b(will|shall|by|within|expected|before)\\b")
+
 
     fun quick(
         text: String,
@@ -113,8 +115,11 @@ object Understand {
         val t0 = System.nanoTime()
         val entities = Extractors.extract(text)
         val dates = DateEngine.findAll(text, base)
-        val due = dates.firstOrNull { !it.date.isBefore(base.at.toLocalDate()) }
         val route = RulesRouter.route(text, entities, fromMe)
+        // "will be credited by 15 Dec", read on 19 Dec: a promise that is already late, so keep its date
+        // (the card shows it late and the follow-up ladder starts); past dates in other texts are history
+        val due = dates.firstOrNull { !it.date.isBefore(base.at.toLocalDate()) }
+            ?: dates.lastOrNull()?.takeIf { route.direction == Direction.OwedToYou && route.type.promise && PROMISED.containsMatchIn(text) }
         val amount = entities.firstOrNull { it.kind == Entity.Kind.Money }?.paise ?: route.bareAmountPaise
         val counterparty = guessCounterparty(text)
         val title = defaultTitle(route.type, route.direction, counterparty, amount, entities, text)

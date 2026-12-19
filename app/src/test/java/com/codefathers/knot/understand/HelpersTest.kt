@@ -120,4 +120,13 @@ class HelpersTest {
         assertEquals(2, Same.mergeInto(listOf(a), b).size)
         assertNotNull(a)
     }
+
+    @Test fun aPromiseWhoseDateHasPassedIsLateNotDateless() {
+        val sat = BaseTime(java.time.LocalDateTime.of(2026, 12, 19, 11, 0), true)
+        val late = Understand.quick("ShopKart: Your refund of Rs 799 for order SK-44120 will be credited to your account by 15 Dec 2026.", sat)
+        org.junit.Assert.assertEquals(java.time.LocalDate.of(2026, 12, 15), late.due?.date)
+        // a past date in plain history is not a due date
+        val history = Understand.quick("Your order SK-44120 was delivered on 15 Dec 2026.", sat)
+        org.junit.Assert.assertNull(history.due)
+    }
 }
