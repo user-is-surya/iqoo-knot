@@ -114,4 +114,13 @@ class SameTest {
         assertNull(Reminders.whenFor(knot(CardType.Note, Direction.None, at(18, 16), true), now))
         assertNull(Reminders.whenFor(knot(CardType.Task, Direction.YouOwe, at(16, 10), true), now))
     }
+
+    @org.junit.Test fun differentWifiIsNotTheSameKnot() {
+        val now = java.time.LocalDateTime.of(2026, 12, 19, 16, 0)
+        val priya = Understand.quick("Priya flat wifi - name: PriyaFlat_5G password: mango2026", BaseTime(now, true), fromMe = false)
+        val rahulKnot = OpenKnot(7, "Rahul home wifi", "Rahul home wifi - name: RahulHome_5G password: sunflower42", null, null, refs = listOf("RahulHome_5G", "sunflower42"))
+        org.junit.Assert.assertNull(Same.matchOpen(priya, listOf(rahulKnot)))
+        val sameAgain = OpenKnot(8, "Priya flat wifi", "Priya flat wifi - name: PriyaFlat_5G password: mango2026", null, null, refs = listOf("PriyaFlat_5G", "mango2026"))
+        org.junit.Assert.assertEquals(8L, Same.matchOpen(priya, listOf(sameAgain))?.id)
+    }
 }

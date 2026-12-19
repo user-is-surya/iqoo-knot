@@ -71,7 +71,12 @@ object Same {
     /** The open knot this draft is about, if any. */
     fun matchOpen(d: Draft, open: List<OpenKnot>): OpenKnot? {
         val dw = words(d.title + " " + d.text)
-        return open.map { k ->
+        val mine = d.refs.map { it.value.replace(Regex("\\s"), "").lowercase() }.filter { it.length >= 4 }.toSet()
+        return open.filter { k ->
+            // both carry ids (Wi-Fi name, order ID, PNR) and none match: two different things, however alike the words
+            val theirs = k.refs.map { it.replace(Regex("\\s"), "").lowercase() }.filter { it.length >= 4 }.toSet()
+            mine.isEmpty() || theirs.isEmpty() || mine.any { it in theirs }
+        }.map { k ->
             var s = maxOf(jaccard(dw, words(k.title + " " + k.text)), jaccard(words(d.title), words(k.title)))
             if (d.due != null && k.due == d.due.date) s += 0.2
             k to s
