@@ -88,7 +88,7 @@ object Pilot {
         screen.firstOrNull { it.checkable && !it.checked && TERMS.containsMatchIn(it.words.lowercase()) }?.let {
             return Move.YourTurn("Read and tick this yourself if you agree.", it.id)
         }
-        val buttons = screen.filter { it.clickable && !it.editable && it.words.isNotBlank() }
+        val buttons = screen.filter { it.clickable && !it.editable && !it.checkable && it.words.isNotBlank() }
         val typed = boxes.any { !it.empty }
         // 4. a final button: point at it and stop
         if (typed) {

@@ -57,6 +57,11 @@ class PilotTest {
         assertTrue(m is Move.YourTurn); assertEquals(3, (m as Move.YourTurn).id)
     }
 
+    @Test fun tickedTermsThenPointsAtCreateAccount() {
+        val s = listOf(box(1, "Email", text = "surya@example.in"), UiNode(2, text = "I agree to the terms", checkable = true, clickable = true, checked = true), btn(3, "CREATE ACCOUNT"))
+        assertEquals(3, (Pilot.next(s, Goal.SignUp, me) as Move.YourTurn).id)
+    }
+
     @Test fun termsTickIsYours() {
         val s = listOf(box(1, "Email", text = "surya@example.in"), UiNode(2, text = "I agree to the Terms", checkable = true, clickable = true), btn(3, "Sign up"))
         assertEquals(2, (Pilot.next(s, Goal.SignUp, me) as Move.YourTurn).id)
