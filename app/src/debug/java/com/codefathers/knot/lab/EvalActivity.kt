@@ -66,7 +66,7 @@ class EvalActivity : ComponentActivity() {
     private suspend fun run(only: List<String>?) {
         val dir = getExternalFilesDir("eval")!!
         // both sets by default; pushed with adb next to each other
-        val files = (intent.getStringExtra("set")?.let { listOf(it) } ?: listOf("messages.txt", "holdout.txt")).map { File(dir, it) }.filter { it.isFile }
+        val files = (intent.getStringExtra("set")?.let { listOf(it) } ?: listOf("messages.txt", "holdout.txt", "stress.txt")).map { File(dir, it) }.filter { it.isFile }
         if (files.isEmpty()) { say("nothing in ${dir.absolutePath}: push eval/messages.txt and eval/holdout.txt first"); return }
         val cases = files.flatMap { Eval.parse(it.readText()) }.filter { c -> only == null || only.any { c.id.startsWith(it) } }
         val profile = DeviceProfile.of(this)

@@ -100,6 +100,23 @@ object Actions {
     /** The actions that make sense for this knot and that some app on this phone can do. */
     fun forInput(a: ActionInput, ctx: Context): List<KnotAction> = all(a).filter { canRun(ctx, it.intent) }
 
+    /**
+     * The actions a knot gets, by id, without building any intent (the eval scores routing with
+     * this on the PC). Same guards, same order as [all].
+     */
+    fun kinds(a: ActionInput): List<String> = buildList {
+        if (a.due != null && a.type !in NO_CALENDAR) add("calendar")
+        if (a.ref(Entity.Kind.UpiId) != null && a.direction == Direction.YouOwe) add("upi")
+        if (a.type == CardType.Renewal) add("cancel_walk")
+        if (a.place?.let(::onTheMap) == true) add("maps")
+        if (a.ref(Entity.Kind.WifiName) != null) add("wifi")
+        if (a.ref(Entity.Kind.OrderId) != null && a.type == CardType.Refund && a.direction == Direction.OwedToYou) add("refund_agent")
+        if (a.ref(Entity.Kind.Phone) != null) add("call")
+        if (a.ref(Entity.Kind.Url) != null) add("link")
+        if (a.ref(Entity.Kind.Email) != null) add("email")
+        if (a.type == CardType.Iou && a.direction == Direction.OwedToYou && a.counterparty != null && a.amountPaise != null) add("nudge")
+    }
+
     fun all(a: ActionInput): List<KnotAction> = buildList {
         val zone = ZoneId.systemDefault()
 
