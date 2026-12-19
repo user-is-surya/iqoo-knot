@@ -58,6 +58,11 @@ class KnotNotificationListener : NotificationListenerService() {
             if (pkg !in Spotter.picked(this@KnotNotificationListener) || text.length < 8) { skip("app not picked (picked=${Spotter.picked(this@KnotNotificationListener).size} len=${text.length})"); return@launch }
             val key = (pkg + text).hashCode()
             synchronized(recent) { if (!recent.add(key)) { skip("seen already"); return@launch }; if (recent.size > 200) recent.remove(recent.first()) }
+            // money that came in (a bank SMS in Messages): a kept promise, never a new one to tie
+            Untie.parse(text, pkg, sbn.postTime)?.let { credit ->
+                if (Feature.UntieSms in on) Untie.onCredit(this@KnotNotificationListener, credit) else skip("credit, untie off")
+                return@launch
+            }
             val at = LocalDateTime.ofInstant(Instant.ofEpochMilli(sbn.postTime), ZoneId.systemDefault())
             val label = appLabel(pkg)
             val d = Spotter.read(text, at, pkg, label)
