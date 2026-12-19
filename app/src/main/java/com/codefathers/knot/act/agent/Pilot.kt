@@ -108,7 +108,8 @@ object Pilot {
 
     private fun cancelStep(screen: List<UiNode>, tapped: Set<String>): Move? {
         val all = screen.joinToString(" ") { it.words }.lowercase()
-        if (screen.any { it.editable && it.password } || LOGIN_WALL.containsMatchIn(all) && screen.any { it.editable })
+        // cancelling never needs typing: a box on screen means a login (or a search) stands in the way
+        if (screen.any { it.editable } && !NO_SUBS.containsMatchIn(all))
             return Move.YourTurn("Log in here first. I'll carry on to the cancel button after.")
         if (NO_SUBS.containsMatchIn(all) && screen.none { CANCEL_FINAL.containsMatchIn(it.words.lowercase()) })
             return Move.Done("Nothing to cancel here: no subscription on this account. If you pay for it somewhere else (the website, your UPI autopay), cancel it there.")
@@ -209,7 +210,6 @@ object Pilot {
         "manage (?:subscription|membership|plan)", "^subscriptions?$", "^membership", "^your (?:plan|membership|subscription)", "^plan", "^payments? (?:and|&) subscriptions",
         "^account$", "^your account$", "^my account$", "^profile$", "^settings$", "^manage$", "prime", "^premium",
     )
-    private val LOGIN_WALL = Regex("log ?in to (?:continue|your account)|sign ?in to (?:continue|your account)|email (?:address )?or username|enter your password")
     private val FURNITURE = Regex("settings|homepage|home page|new tab|bookmark|tabs|menu|more options|navigate up|share|translate|download|signed in as|switch account")
     private val NO_SUBS = Regex("discover subscriptions|no (?:active )?subscriptions|you (?:don'?t|do not) have any (?:active )?subscriptions|no active plan|you'?re not subscribed")
     private val DONE_WORDS = Regex("welcome|you'?re in|account (?:is )?created|home|for you|search|library|your orders")

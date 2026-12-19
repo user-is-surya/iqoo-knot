@@ -118,6 +118,11 @@ class PilotTest {
         assertTrue(Pilot.next(s, Goal.Cancel, me) is Move.YourTurn)
     }
 
+    @Test fun cancelOnSpotifyLoginIsYourTurn() {
+        val s = listOf(UiNode(0, text = "Welcome back"), box(1, "", label = "Email"), btn(2, "Continue"), btn(3, "Continue with Google"))
+        assertTrue(Pilot.next(s, Goal.Cancel, me) is Move.YourTurn)
+    }
+
     @Test fun cancelWithNoSubscriptionsIsDone() {
         val play = listOf(btn(0, "Navigate up"), UiNode(1, text = "Discover subscriptions"), UiNode(2, text = "You can sign up for subscriptions in your favourite apps"))
         assertTrue(Pilot.next(play, Goal.Cancel, me) is Move.Done)
