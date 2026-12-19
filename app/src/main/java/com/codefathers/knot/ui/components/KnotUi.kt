@@ -431,3 +431,13 @@ fun CardSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
 /** Brand red with white text for any plain Button that isn't a KnotButton yet (both themes, >= 4.5:1). */
 @Composable
 fun ctaColors() = ButtonDefaults.buttonColors(containerColor = Brand.look.cta, contentColor = Color.White)
+
+/** While this is on screen, no screenshots, screen recordings or recents previews of it. */
+@Composable
+fun SecureScreen() {
+    val activity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity ?: return
+    androidx.compose.runtime.DisposableEffect(activity) {
+        activity.window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        onDispose { activity.window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+}

@@ -62,6 +62,8 @@ fun askForFill(context: Context) {
 @Composable
 fun FillScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
+    // personas hold your phone, email and address: no screenshots of this screen
+    com.codefathers.knot.ui.components.SecureScreen()
     val context = LocalContext.current
     var savedNote by remember { mutableStateOf(false) }
     var savedAll by remember { mutableStateOf(ProfileStore.loadAll(context)) }
