@@ -296,6 +296,9 @@ object Gemma {
     private const val HEAR_SYSTEM = "You write down speech word for word in the language the speaker uses. " +
         "English speech stays in English letters. Speech in an Indian language goes in that language's own script " +
         "(for example Tamil in Tamil script, Hindi in Devanagari). If the speaker mixes languages, mix them the same way. " +
+        "Many speakers here are from South India: listen for the language really spoken, do not assume Hindi. " +
+        "Tamil sounds like: naalaiku, inniki, saayangaalam, mani, pannanum, venum, iruku, sollu, vaa, ku, -anum endings; write it in Tamil script (\u0BA8\u0BBE\u0BB3\u0BC8\u0B95\u0BCD\u0B95\u0BC1). " +
+        "Hindi sounds like: kal, baje, karna, hai, hoon, ko, mujhe. Telugu: repu, cheyyali, undi. Kannada: naale, maadi, beku. Malayalam: naale, venam, aanu. " +
         "Never translate and never transliterate. Write only the words, nothing else. If there is no clear speech, only noise or music, write nothing at all; never guess or make up words."
 
     /**
@@ -334,7 +337,7 @@ object Gemma {
                         ).use { c ->
                             conv = c
                             Log.d(TAG, "hear clip=$i sending")
-                            c.sendMessage(Message.user(Contents.of(Content.AudioBytes(clip), Content.Text("Write down what is said.")))).toString().trim()
+                            c.sendMessage(Message.user(Contents.of(Content.AudioBytes(clip), Content.Text("Write down what is said, word for word, in the language actually spoken and its own script.")))).toString().trim()
                                 .also { Log.d(TAG, "hear clip=$i done chars=${it.length}") }
                         }
                     } finally { dog.cancel() }
