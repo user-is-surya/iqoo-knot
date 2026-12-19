@@ -349,5 +349,23 @@
                 android:name="android.speech"
                 android:resource="@xml/recognition_service" />
         </service>
+        <!-- Level D: Knot's own App Functions for the phone's assistant. The class is generated
+             from act/appfunctions/KnotAppFunctionService; it is only switched on from Android 16. -->
+        <service
+            android:name=".act.appfunctions.KnotFunctionService"
+            android:enabled="@bool/app_functions_on"
+            android:exported="true"
+            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"
+            tools:targetApi="36">
+            <property
+                android:name="android.app.appfunctions.schema"
+                android:value="app_functions_schema.xsd" />
+            <property
+                android:name="android.app.appfunctions.v2"
+                android:value="knot_functions.xml" />
+            <intent-filter>
+                <action android:name="android.app.appfunctions.AppFunctionService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>
