@@ -90,6 +90,8 @@ fun SettingsScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, onFeatureN
                     KnotRow("Lab", "Speed, memory and battery, measured on this phone", KnotIcons.Lab, onClick = { onOpen("lab") })
                     RowDivider()
                     KnotRow("Knot Fill", "Your details for sign-up forms in any app", KnotIcons.Fill, onClick = { onOpen("fill") })
+                    RowDivider()
+                    KnotRow("Demo kit", "The five demo flows, one tap each, on sample messages", KnotIcons.Thread, onClick = { onOpen("demo") })
                 }
             }
             item { com.codefathers.knot.ui.elder.ElderSettingsCard() }

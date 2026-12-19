@@ -44,6 +44,7 @@ class MainActivity : FragmentActivity() {
                     "spot" -> com.codefathers.knot.ui.settings.SpotAppsScreen(onBack = { screen.value = "settings" })
                     "activity" -> com.codefathers.knot.ui.trust.ActivityScreen(onBack = { screen.value = "settings" }, onOpenKnot = { id -> openId.value = id; screen.value = "ledger" })
                     "pilot" -> com.codefathers.knot.ui.pilot.PilotScreen(onBack = { screen.value = "ledger"; pilotStart.value = null }, start = pilotStart.value, onEditPersonas = { screen.value = "fill" })
+                    "demo" -> com.codefathers.knot.ui.settings.DemoScreen(onBack = { screen.value = "settings" }, onOpen = { screen.value = it })
                     "ask" -> AskScreen(onBack = { screen.value = "ledger" }, onOpenKnot = { id -> openId.value = id; screen.value = "ledger" })
                     else -> LedgerScreen(
                         openId.value, onOpened = { openId.value = null },
@@ -64,7 +65,9 @@ class MainActivity : FragmentActivity() {
         val id = intent?.getLongExtra(Reminders.EXTRA_ID, -1L) ?: -1L
         if (id > 0) { openId.value = id; screen.value = "ledger" }
         intent?.getStringExtra(EXTRA_PILOT)?.let { pilotStart.value = it; screen.value = "pilot" }
+        // adb or a launcher shortcut can open one screen directly (the Demo kit when filming)
+        intent?.getStringExtra(EXTRA_SCREEN)?.takeIf { it in setOf("demo", "ask", "pilot", "settings") }?.let { screen.value = it }
     }
 
-    companion object { const val EXTRA_PILOT = "knot.pilot" }
+    companion object { const val EXTRA_PILOT = "knot.pilot"; const val EXTRA_SCREEN = "knot.screen" }
 }
