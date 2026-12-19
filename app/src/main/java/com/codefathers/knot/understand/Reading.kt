@@ -3,6 +3,7 @@ package com.codefathers.knot.understand
 import com.codefathers.knot.knots.CardType
 import com.codefathers.knot.knots.Direction
 import com.codefathers.knot.understand.tier0.DateEngine
+import com.codefathers.knot.understand.tier0.Entity
 import com.codefathers.knot.understand.tier0.DueMention
 import com.codefathers.knot.understand.tier0.Grounding
 
@@ -140,6 +141,13 @@ object Reading {
         val theyOwe = line.fromMe == false && aboutMoney && quick.route.confident && quick.route.type == CardType.Iou &&
             quick.route.direction == Direction.OwedToYou && (type != CardType.Iou || dir != Direction.OwedToYou)
         if (theyOwe) { type = CardType.Iou; dir = Direction.OwedToYou }
+        // a friend paying you back is an IOU; "refund" is for shops, and they send order or UPI numbers
+        val fromAPerson = line.speaker != null && line.speaker != ChatLine.ME
+        if (type == CardType.Refund && fromAPerson && quick.route.type != CardType.Refund &&
+            quick.entities.none { it.kind == Entity.Kind.OrderId || it.kind == Entity.Kind.UpiRef }
+        ) type = CardType.Iou
+        // "your refund has been credited" is the money arriving, not a new refund to wait for
+        if (type == CardType.Refund && com.codefathers.knot.understand.tier0.RulesRouter.alreadyBack(line.text)) { type = CardType.Reference; dir = Direction.None }
         if (!type.promise && dir != Direction.None && type != CardType.Event) dir = Direction.None
 
         val who = k.who?.let {

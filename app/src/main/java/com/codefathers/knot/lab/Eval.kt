@@ -57,7 +57,9 @@ object Eval {
 
     private val ID_KINDS = setOf("OrderId", "Pnr", "UpiRef", "UpiId", "Phone", "Ifsc", "Gstin", "WifiName")
 
+    // Indian-script digits (৫০০, ५००) count as the same number as 500
     private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
+        .map { c -> if (c.isDigit() && c !in '0'..'9') ('0' + Character.digit(c, 10)) else c }.joinToString("")
 
     /**
      * Fields on a card that can't be found in the message: an amount, an ID or a party name that

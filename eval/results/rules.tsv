@@ -1,18 +1,18 @@
-e01	Refund,OwedToYou,1249,2026-12-29,QuickBite,OD4312987765,calendar|refund_agent	2
+e01	Refund,OwedToYou,1249,2026-12-29,QuickBite,OD4312987765,calendar|refund_agent	4
 e02	Bill,YouOwe,1860,2026-12-24,-,-,calendar	0
 e03	Delivery,OwedToYou,-,2026-12-19,-,-,calendar	0
 e04	Task,YouOwe,-,2026-12-21,-,-,calendar	0
 e05	Iou,OwedToYou,500,2026-12-20,Arjun,-,calendar|nudge	0
 e06	Event,None,-,2026-12-27,-,-,calendar	0
 e07	Travel,None,-,2026-12-24,-,4521367890,calendar	0
-e08	Callback,OwedToYou,-,2026-12-20,-,SR8812331,calendar	3
+e08	Callback,OwedToYou,-,2026-12-20,-,SR8812331,calendar	2
 e09	SCAM	0
-e10	Note,None,-,-,-,-,-	0
-e11	Renewal,YouOwe,649,2026-12-22,-,-,calendar|cancel_walk	0
+e10	Note,None,-,-,-,-,-	1
+e11	Renewal,YouOwe,649,2026-12-22,-,-,calendar|cancel_walk	1
 e12	Task,YouOwe,-,2026-12-19,Priya,-,calendar	0
 e13	Iou,YouOwe,300,2026-12-26,-,-,calendar	0
 e14	SCAM	0
-t01	Refund,OwedToYou,799,2026-12-23,-,-,calendar	0
+t01	Refund,OwedToYou,799,2026-12-23,-,-,calendar	5
 t02	Task,YouOwe,-,2026-12-19,Ravi,-,calendar	0
 t03	Iou,OwedToYou,200,2026-12-20,Karthik,-,calendar|nudge	0
 t04	Bill,YouOwe,1420,2026-12-23,-,-,calendar	0
@@ -26,7 +26,7 @@ t11	Event,None,-,2026-12-24,-,-,calendar	0
 t12	Bill,YouOwe,599,2026-12-22,-,-,calendar	0
 t13	Iou,YouOwe,150,2026-12-19,-,-,calendar	0
 t14	Delivery,OwedToYou,-,2026-12-20,-,-,calendar	0
-t15	Task,OwedToYou,-,2026-12-18,Divya,-,calendar	0
+t15	Task,OwedToYou,-,2026-12-18,Divya,-,calendar	1
 g01	Task,YouOwe,-,2026-12-19,Ravi,-,calendar	0
 g02	Iou,OwedToYou,500,2026-12-20,Vicky,-,calendar|nudge	0
 g03	Iou,YouOwe,1200,2026-12-21,-,-,calendar	0
@@ -79,7 +79,7 @@ b03	Task,YouOwe,-,2026-12-19,Sir,-,calendar	0
 b04	Bill,YouOwe,1050,2026-12-24,-,-,calendar	0
 b05	Event,None,-,2026-12-27,-,-,calendar	0
 b06	Note,None,-,-,-,-,-	0
-f01	Event,None,-,2026-12-22,-,-,calendar	0
+f01	Event,None,-,2026-12-22,-,-,calendar	1
 f02	Iou,OwedToYou,40,2026-12-20,Julien,-,calendar|nudge	0
 f03	Delivery,OwedToYou,-,2026-12-19,-,-,calendar	0
 f04	Task,YouOwe,-,2026-12-21,Manager,-,calendar	0
@@ -166,7 +166,7 @@ z20	Note,None,-,2026-12-21,-,-,calendar	0
 z21	Wifi,None,-,-,-,CafeBrew_Guest,wifi	0
 z22	Event,None,-,2026-12-20,-,-,calendar	0
 z23	Task,OwedToYou,-,2026-12-18,Arun,-,calendar	0
-z24	Bill,YouOwe,-,2026-12-18,-,-,calendar	2
+z24	Bill,YouOwe,-,2026-12-18,-,-,calendar	3
 z25	Renewal,YouOwe,649,2026-12-25,-,-,calendar|cancel_walk	0
 z26	Bill,YouOwe,1240,2026-12-22,-,tneb@sbi,calendar|upi	0
 z27	SCAM	0
@@ -183,5 +183,5 @@ z37	Event,None,-,2026-12-22,-,-,calendar	0
 z38	Iou,OwedToYou,1000,2026-12-19,Anu,-,calendar|nudge	0
 z39	Bill,YouOwe,980,2026-12-26,-,-,calendar	0
 z40	SCAM	0
-z41	Event,None,-,2026-12-23,-,9123456780,calendar|call	1
+z41	Event,None,-,2026-12-23,-,9123456780,calendar|call	0
 z42	Iou,OwedToYou,1500,2026-12-21,Amit,-,calendar|nudge	0

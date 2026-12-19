@@ -138,6 +138,21 @@ class HardeningTest {
         for (ok in listOf("Ravi", "QuickBite", "டாக்டர்", "Ravi Kumar")) assertTrue(ok, Grounding.nameGrounded(ok, "$bill Ravi Kumar QuickBite டாக்டர்"))
     }
 
+    @Test fun modelTypesThatContradictTheText() {
+        // the model calls a friend paying back a "refund": it's an IOU
+        val friend = Transcript.ofText("কাল সন্ধ্যা ৬টায় আমি তোমাকে ৫০০ টাকা ফেরত দেব", sent, "WhatsApp", "Rina")
+        val a = Reading.draft(friend, ModelKnot(1, "refund", "owed_to_you", "Rina returns 500", "Rina", null, null, null, null), emptyList(), "test", 1)!!
+        assertEquals(CardType.Iou, a.type)
+        // a credited refund is a receipt, not a new refund to wait for
+        val done = Transcript.ofText("Your Rs 1,249 refund for QuickBite order OD4312987765 has been credited to your account.", sent, "Messages", null)
+        val b = Reading.draft(done, ModelKnot(1, "refund", "owed_to_you", "Refund for order OD4312987765", "QuickBite", null, null, null, null), emptyList(), "test", 1)!!
+        assertEquals(CardType.Reference, b.type)
+        // a shop's refund still is one
+        val shop = Transcript.ofText("Your refund of Rs.1,249 for order OD4312987765 will be credited in 5-7 working days. - QuickBite", sent, "Messages", null)
+        val c = Reading.draft(shop, ModelKnot(1, "refund", "owed_to_you", "Refund for order OD4312987765", "QuickBite", "5-7 working days", null, null, null), emptyList(), "test", 1)!!
+        assertEquals(CardType.Refund, c.type)
+    }
+
     @Test fun untieNearMissesStayTied() {
         val day = 24 * 3_600_000L
         val now = 1_800_000_000_000L

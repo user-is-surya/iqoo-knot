@@ -21,6 +21,9 @@ data class Route(
  */
 object RulesRouter {
 
+    /** "Your refund has been credited": the money is already back (a receipt, not a promise). */
+    fun alreadyBack(text: String): Boolean = text.lowercase().let { REFUND_DONE.containsMatchIn(it) && !STILL_COMING.containsMatchIn(it) }
+
     fun route(text: String, entities: List<Entity>, fromMe: Boolean?): Route {
         val t = text.lowercase()
         val has = { k: Entity.Kind -> entities.any { it.kind == k } }
