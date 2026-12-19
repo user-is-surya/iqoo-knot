@@ -148,6 +148,9 @@ object Gemma {
     /** The label of the loaded model, for "filled by". */
     fun currentLabel(): String = loaded?.label ?: "gemma"
 
+    /** Gemma is loaded, loading or reading: on phones with little memory the router stays out of the way. */
+    fun busy(): Boolean = loaded != null || lock.isLocked
+
     /** Start loading in the background, as early as possible (side key, menu tap). */
     fun warmUp(context: Context, media: Boolean = false) {
         val app = context.applicationContext

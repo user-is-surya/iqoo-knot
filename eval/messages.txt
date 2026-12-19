@@ -1,4 +1,4 @@
-# Knot eval set: 80 real-style messages, with the card a person would expect.
+# Knot eval set: 85 real-style messages (t11-t15 added Dec 19 with the Tamil-script work), with the card a person would expect.
 #
 # Each message: a header "### id | lang | from=Name | sent=yyyy-MM-dd HH:mm", an "expect:" line, then the text.
 # from=me means the user wrote it; from=Name means someone else did; no from means a notice (bank, shop, app).
@@ -101,6 +101,26 @@ expect: type=Task dir=YouOwe amount=- due=2026-12-25
 ### t10 | ta | from=Meena
 expect: type=none
 சரி, பார்க்கலாம். நன்றி!
+
+### t11 | ta | from=Anitha
+expect: type=Event dir=None amount=- due=2026-12-24
+வியாழக்கிழமை மதியம் 2 மணிக்கு ப்ராஜெக்ட் ரிவ்யூ மீட்டிங், லேப் 3ல
+
+### t12 | ta
+expect: type=Bill dir=YouOwe amount=599 due=2026-12-22
+உங்கள் மொபைல் பில் ₹599 செலுத்த கடைசி நாள் 22-12-2026
+
+### t13 | ta | from=me
+expect: type=Iou dir=YouOwe amount=150 due=2026-12-19
+நான் உனக்கு 150 தரணும், நாளைக்கு GPay பண்றேன்
+
+### t14 | ta
+expect: type=Delivery dir=OwedToYou amount=- due=2026-12-20
+உங்கள் ஆர்டர் அனுப்பப்பட்டது. நாளன்னைக்கு வந்து சேரும்.
+
+### t15 | ta | from=Divya
+expect: type=Task dir=OwedToYou amount=- due=2026-12-18
+நான் இன்னைக்கு ராத்திரி 9 மணிக்கு நோட்ஸ் அனுப்பறேன்
 
 ### g01 | tanglish | from=Ravi
 expect: type=Task dir=YouOwe amount=- due=2026-12-19
