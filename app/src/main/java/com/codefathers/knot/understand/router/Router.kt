@@ -19,6 +19,28 @@ object Router {
         return RouterDecision.decide(rules, calls, d.entities, hasDate = d.due != null, fromMe = d.fromMe, model = model)
     }
 
+    /** A router model is on this phone (the fine-tune, or the base file when asked for). Off means callers skip it entirely. */
+    fun isOn(context: Context): Boolean = FunctionGemmaRouter.modelFile(context.applicationContext) != null
+
+    /**
+     * Second look at the rules' drafts for one selection or shared text: only the drafts the
+     * rules weren't sure about go to the router. Returns old draft -> new draft for the ones it
+     * changed, so a caller can swap them in only if they are still on screen.
+     */
+    suspend fun refine(context: Context, drafts: List<Draft>): Map<Draft, Draft> {
+        if (!isOn(context)) return emptyMap()
+        val out = LinkedHashMap<Draft, Draft>()
+        for (d in drafts) {
+            if (!needsLook(d)) continue
+            val new = apply(d, route(context, d))
+            if (new !== d) out[d] = new
+        }
+        return out
+    }
+
+    /** Worth a model run: the rules weren't sure, and it isn't something Knot never saves (an OTP). */
+    fun needsLook(d: Draft): Boolean = !d.route.confident && d.blockedReason == null
+
     /** The draft with the router's card, when it changed anything. */
     fun apply(d: Draft, r: Routed): Draft {
         if (r.route === d.route || (r.route.type == d.type && r.route.direction == d.direction)) return d

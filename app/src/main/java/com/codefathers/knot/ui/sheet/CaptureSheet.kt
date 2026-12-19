@@ -76,6 +76,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -111,6 +112,8 @@ import com.codefathers.knot.understand.tier0.fmtTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.codefathers.knot.understand.router.FunctionGemmaRouter
+import com.codefathers.knot.understand.router.Router
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDateTime
@@ -154,6 +157,9 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
     val tied = remember { mutableStateListOf<Draft>() }
     var closing by remember { mutableStateOf(false) }
     val notifyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    var routerUsed by remember { mutableStateOf(false) }
+    // the router lets go of its memory when the sheet closes
+    DisposableEffect(Unit) { onDispose { if (routerUsed) FunctionGemmaRouter.releaseNow() } }
 
     LaunchedEffect(Unit) {
         val all = withContext(Dispatchers.IO) { KnotApp.instance.repository.recentOpen() }
@@ -169,6 +175,18 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
         val rulesDrafts = withContext(Dispatchers.Default) { Reading.fallback(transcript, open) }
         com.codefathers.knot.lab.Lab.record(context, "tier0", null, android.os.SystemClock.elapsedRealtime() - t0, inChars = capture.text.length)
         if (status == ReadStatus.Rules || status == ReadStatus.NoModel) drafts = split(rulesDrafts)
+        // tier 1: FunctionGemma takes a second look at the cards the rules weren't sure of, on one selection
+        // or shared text. Only when a router file is on the phone; with none, nothing here runs.
+        if (!transcript.isChat && withContext(Dispatchers.IO) { Router.isOn(context) }) {
+            routerUsed = true
+            val before = drafts
+            launch {
+                val changed = Router.refine(context, before)
+                // swap in only cards still on screen (Gemma's own cards replace these when it finishes)
+                if (changed.isNotEmpty()) drafts = drafts.map { changed[it] ?: it }
+                Log.i(TAG, "router looked at ${before.count { !it.route.confident }} changed=${changed.size}")
+            }
+        }
         Log.i(TAG, "transcript lines=${transcript.lines.size} chat=${transcript.isChat} mine=${transcript.lines.count { it.speaker == ChatLine.ME }} " +
             "named=${transcript.lines.count { it.speaker != null && it.speaker != ChatLine.ME }} rules=${drafts.size} open=${open.size}")
         if (transcript.catchUp) catchUp = CatchUp.mentions(transcript, Features.myName)

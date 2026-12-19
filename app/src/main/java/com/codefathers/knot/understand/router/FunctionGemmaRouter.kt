@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -95,7 +96,8 @@ object FunctionGemmaRouter {
                 release()
                 null
             } finally {
-                scheduleRelease(plan.keepWarmMs)
+                // the sheet closed while this ran: let go now instead of keeping it warm
+                if (isActive) scheduleRelease(plan.keepWarmMs) else release()
                 lock.unlock()
             }
         }
