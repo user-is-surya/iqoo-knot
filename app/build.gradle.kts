@@ -25,8 +25,8 @@ android {
         applicationId = "com.codefathers.knot"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "1.0.0"
     }
 
     // One APK per chip type, so a phone only downloads what it runs (arm64 phones, x86_64 emulator)
