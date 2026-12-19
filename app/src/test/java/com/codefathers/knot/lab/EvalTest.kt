@@ -16,7 +16,7 @@ class EvalTest {
     private val holdout = Eval.parse(File(root, "eval/holdout.txt").readText())
 
     @Test fun setIsWellFormed() {
-        assertEquals(85, cases.size)
+        assertEquals(105, cases.size)
         assertEquals(cases.size, cases.map { it.id }.toSet().size)
         assertTrue(cases.groupBy { it.lang }.size >= 10)
         assertEquals(40, holdout.size)

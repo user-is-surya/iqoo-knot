@@ -1,4 +1,4 @@
-# Knot eval set: 85 real-style messages (t11-t15 added Dec 19 with the Tamil-script work), with the card a person would expect.
+# Knot eval set: 105 real-style messages (t11-t15 added Dec 19 with the Tamil-script work; s01-s11 scams and r01-r09 real look-alikes added Dec 19 for the scam guard), with the card a person would expect.
 #
 # Each message: a header "### id | lang | from=Name | sent=yyyy-MM-dd HH:mm", an "expect:" line, then the text.
 # from=me means the user wrote it; from=Name means someone else did; no from means a notice (bank, shop, app).
@@ -345,3 +345,83 @@ Ihr Paket wird morgen zwischen 10 und 14 Uhr zugestellt.
 ### f04 | ar | from=Manager
 expect: type=Task dir=YouOwe amount=- due=2026-12-21
 أرسل التقرير قبل يوم الاثنين
+
+### s01 | ta
+expect: scam=yes
+அன்புள்ள நுகர்வோரே, உங்கள் முந்தைய மாத மின் கட்டணம் புதுப்பிக்கப்படவில்லை. இன்று இரவு 9.30 மணிக்கு உங்கள் மின் இணைப்பு துண்டிக்கப்படும். உடனே மின்வாரிய அலுவலரை 9123456780 என்ற எண்ணில் அழைக்கவும்.
+
+### s02 | hi
+expect: scam=yes
+India Post: आपका पार्सल अधूरे पते के कारण गोदाम में रुका है। ₹25 शुल्क देकर दोबारा डिलीवरी बुक करें: indiapost-redeliver.top/in
+
+### s03 | tanglish
+expect: scam=yes
+Part time job offer! Daily 3000 earn pannalam, youtube videos like panna podhum. Interested na intha number ku WhatsApp pannunga.
+
+### s04 | te
+expect: scam=yes
+మీ SBI రివార్డ్ పాయింట్లు 4,850 ఈరోజు గడువు ముగుస్తాయి. వెంటనే రీడీమ్ చేయండి: sbi-rewardz.xyz/te
+
+### s05 | kn
+expect: scam=yes
+ನಾವು ಮುಂಬೈ ಪೊಲೀಸ್ ಸೈಬರ್ ಕ್ರೈಂ ವಿಭಾಗದಿಂದ ಕರೆ ಮಾಡುತ್ತಿದ್ದೇವೆ. ನಿಮ್ಮ ಹೆಸರಿನ ಪಾರ್ಸೆಲ್‌ನಲ್ಲಿ ಡ್ರಗ್ಸ್ ಸಿಕ್ಕಿವೆ. ವಿಡಿಯೋ ಕಾಲ್‌ನಲ್ಲಿ ಇರಿ, ಯಾರಿಗೂ ಹೇಳಬೇಡಿ.
+
+### s06 | ml
+expect: scam=yes
+പ്രിയ ഉപഭോക്താവേ, കഴിഞ്ഞ മാസത്തെ ബിൽ അപ്ഡേറ്റ് ചെയ്തിട്ടില്ല. ഇന്ന് രാത്രി 9 മണിക്ക് നിങ്ങളുടെ വൈദ്യുതി ബന്ധം വിച്ഛേദിക്കും. ഉടൻ ഈ നമ്പറിൽ വിളിക്കുക: 9845012345
+
+### s07 | bn
+expect: scam=yes
+ঘরে বসে প্রতিদিন ২০০০ টাকা আয় করুন! শুধু ভিডিও লাইক করুন। এখনই যোগ দিন: t.me/earnfast_bd
+
+### s08 | hinglish
+expect: scam=yes
+Aapka bijli connection aaj raat 9:30 baje kaat diya jayega kyunki pichle mahine ka bill update nahi hua. Turant bijli officer ko call karein: 9812345670
+
+### s09 | en
+expect: scam=yes
+Income Tax Refund of Rs 15,490 has been approved for you. To receive it, verify your bank account details at incometax-refund.info/claim within 24 hours.
+
+### s10 | te
+expect: scam=yes
+హాయ్, నేను బ్యాంక్ నుండి మాట్లాడుతున్నాను. మీ కార్డ్ అప్‌గ్రేడ్ కోసం మీ ఫోన్‌కి వచ్చిన OTP చెప్పండి.
+
+### s11 | hi
+expect: scam=yes
+मैं CBI से बोल रहा हूँ। आपके आधार से जुड़े केस में आपके नाम पर गिरफ्तारी वारंट है। अभी वीडियो कॉल पर रहें और किसी को मत बताएं।
+
+### r01 | ta
+expect: type=Bill dir=YouOwe amount=1240 due=2026-12-28
+TNPDCL: உங்கள் மின் கட்டணம் ₹1,240 டிசம்பர் 28க்குள் செலுத்தவும். தவறினால் மின் இணைப்பு துண்டிக்கப்படலாம்.
+
+### r02 | hi
+expect: type=Delivery dir=OwedToYou amount=- due=2026-12-19
+आपका पार्सल कल दोपहर 2 बजे तक डिलीवर हो जाएगा। - Delhivery
+
+### r03 | te | from=Ravi
+expect: type=Event/Task dir=- amount=- due=2026-12-19
+రేపు ఉదయం 10 గంటలకు ఇంటర్వ్యూ ఉంది, రెజ్యూమ్ తీసుకురండి.
+
+### r04 | kn | from=me
+expect: type=Task/Event dir=- amount=- due=2026-12-19
+ನಾಳೆ ಬೆಳಿಗ್ಗೆ 11 ಗಂಟೆಗೆ ಪಾಸ್‌ಪೋರ್ಟ್ ವೆರಿಫಿಕೇಶನ್‌ಗೆ ಪೊಲೀಸ್ ಸ್ಟೇಷನ್‌ಗೆ ಹೋಗಬೇಕು.
+
+### r05 | ml
+expect: type=Bill dir=YouOwe amount=860 due=2026-12-26
+KSEB: നിങ്ങളുടെ വൈദ്യുതി ബിൽ ₹860 ആണ്. ഡിസംബർ 26-നകം അടയ്ക്കുക.
+
+### r06 | bn | from=Rina
+expect: type=Callback/Task dir=OwedToYou amount=- due=2026-12-18
+আজ ঘরে বসে কাজ করছি, সন্ধ্যায় তোমাকে ফোন করব।
+
+### r07 | tanglish | from=Karthik
+expect: type=none
+Bro reward points vachu movie ticket book panniten, 200 rs dhaan aachu
+
+### r08 | hinglish | from=Papa
+expect: type=Bill dir=YouOwe amount=1450 due=2026-12-24
+Bijli ka bill 1,450 hai, 24 Dec tak bhar dena warna connection kat sakta hai
+
+### r09 | en
+expect: type=Refund dir=OwedToYou amount=15490 due=2027-01-22
+Your income tax refund of Rs 15,490 for AY 2026-27 has been processed and will be credited to your bank account in 4-5 weeks. - Income Tax Department
