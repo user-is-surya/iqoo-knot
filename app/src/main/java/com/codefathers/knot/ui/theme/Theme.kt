@@ -87,9 +87,15 @@ private val KnotType = Typography(
 
 @Composable
 fun KnotTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = if (dark) DarkScheme else LightScheme,
-        typography = KnotType,
-        content = content,
-    )
+    // elder mode: every Knot screen gets bigger text, whatever the phone's own font size is
+    val elder = com.codefathers.knot.ui.elder.Elder.state(androidx.compose.ui.platform.LocalContext.current).value
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val scaled = if (elder.on) androidx.compose.ui.unit.Density(density.density, (density.fontScale * elder.scale).coerceAtMost(maxOf(density.fontScale, 1.8f))) else density
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides scaled) {
+        MaterialTheme(
+            colorScheme = if (dark) DarkScheme else LightScheme,
+            typography = KnotType,
+            content = content,
+        )
+    }
 }

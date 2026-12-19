@@ -22,6 +22,7 @@ object FeatureHooks {
                 open.forEach { if (on) DayPass.schedule(context, it) else DayPass.cancel(context, it.id) }
             }
             Feature.ScreenshotSweeper -> if (on) Sweeper.arm(context) else Sweeper.disarm(context)
+            Feature.RightPlace -> com.codefathers.knot.act.place.RightPlace.retarget(context)
             else -> Unit
         }
     }
