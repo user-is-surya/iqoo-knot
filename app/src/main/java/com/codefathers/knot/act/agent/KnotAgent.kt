@@ -379,9 +379,13 @@ object KnotAgent {
         ov.turn(say, target, onCarry = { carry = true }, onStop = { stop = true })
         val until = System.currentTimeMillis() + YOUR_TURN_MS
         var changedAt = 0L
+        val startPkg = svc.rootInActiveWindow?.packageName?.toString()
         while (System.currentTimeMillis() < until && !stop) {
             if (carry) { ov.clearTurn(); return true }
             delay(700)
+            // you went to another app (or home): the red outline would sit on top of it, so hide it till you're back
+            val pkg = svc.rootInActiveWindow?.packageName?.toString()
+            ov.outlineShown(pkg == null || startPkg == null || pkg == startPkg)
             val now = snapshot(svc).first
             // a login: wait till its boxes are gone, so a page that's still loading doesn't count as you being done
             val moved = if (leave) now.isNotEmpty() && now.none { it.editable } else now.isNotEmpty() && Pilot.state(now) != sig
@@ -593,6 +597,10 @@ object KnotAgent {
                 PixelFormat.TRANSLUCENT,
             ).apply { gravity = Gravity.TOP or Gravity.START; x = r.left - pad; y = r.top - pad }
             runCatching { wm.addView(v, lp); outline = v }
+        }
+
+        fun outlineShown(show: Boolean) {
+            outline?.visibility = if (show) View.VISIBLE else View.GONE
         }
 
         fun remove() {
