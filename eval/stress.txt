@@ -3,6 +3,8 @@
 # languages, credits that must NOT become new refunds, and more languages (Japanese).
 # Same format as messages.txt. Extra expect keys: party (who, _ for space), ids (comma list that must
 # come out exactly), act (a Do action the card must offer), noact (an action it must NOT offer).
+# z06: Knot never saves a message with an Aadhaar number in it (it says why), so the task is lost on purpose.
+# z01-z42 were scored once untouched (rules 16/42); the rules were then fixed on them, so they now count as tuned.
 # sent defaults to Fri 18 Dec 2026, 10:00. "type=none" means no promise card is saved (a scam block counts).
 
 ### z01 | en | from=Ravi
@@ -26,7 +28,7 @@ expect: type=none
 482913 is your Swiggy verification code. Valid for 10 minutes.
 
 ### z06 | en | from=me
-expect: type=Task dir=YouOwe amount=- due=2026-12-21
+expect: type=none
 My Aadhaar is 2345 6789 0123, I'll submit the scholarship form by Monday
 
 ### z07 | en

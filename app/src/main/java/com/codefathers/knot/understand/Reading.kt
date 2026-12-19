@@ -204,11 +204,22 @@ object Reading {
         return m.takeIf { it in t.lines.indices }
     }
 
+    /**
+     * A promise between two people names the other one: when the text doesn't ("I'll return your 500
+     * tomorrow" from Ravi), the person who wrote it is the other side. Never the user, never a notice.
+     */
+    fun withSenderAsParty(d: Draft, speaker: String?): Draft {
+        if (d.counterparty != null || speaker == null || speaker == ChatLine.ME) return d
+        if (d.type !in setOf(CardType.Iou, CardType.Task, CardType.Callback) || d.direction == com.codefathers.knot.knots.Direction.None) return d
+        return d.copy(counterparty = speaker, title = Understand.defaultTitle(d.type, d.direction, speaker, d.amountPaise, d.entities, d.text))
+    }
+
     /** Without the model: the rules' pick of the useful messages. */
     fun fallback(t: Transcript, open: List<OpenKnot> = emptyList(), limit: Int = 8): List<Draft> =
         t.lines.mapIndexed { i, l ->
             Understand.quick(l.text, l.base(t.now), l.fromMe, null, t.appLabel)
                 .copy(speaker = l.speaker, chatTitle = t.chatTitle, sourceIndex = i)
+                .let { d -> withSenderAsParty(d, l.speaker) }
         }.filter { d ->
             d.blockedReason == null && (
                 t.lines.size == 1 || d.due != null || (d.type.promise && d.route.confident) ||

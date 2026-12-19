@@ -48,8 +48,12 @@ object Extractors {
         for (m in IFSC.findAll(text)) if (free(m.range)) add(Entity(Entity.Kind.Ifsc, m.value, m.range.first, m.range.last + 1))
         for (m in ORDER_LABELLED.findAll(text)) if (m.groupValues[1].any(Char::isDigit)) addGroup(m, 1, Entity.Kind.OrderId)
         for (m in ORDER_HASH.findAll(text)) addGroup(m, 1, Entity.Kind.OrderId)
+        // Flipkart (OD + 10+ digits) and Amazon (3-7-7) order IDs are unmistakable on their own, in any language
+        for (m in ORDER_SHAPED.findAll(text)) addGroup(m, 1, Entity.Kind.OrderId)
         if (WIFI_CONTEXT.containsMatchIn(text)) {
             for (m in WIFI_NAME.findAll(text)) addGroup(m, 1, Entity.Kind.WifiName)
+            // "network CafeBrew_Guest, password ...": a bare name after "network"/"ssid" when a password is there too
+            if (out.none { it.kind == Entity.Kind.WifiName } && WIFI_PASS_WORD.containsMatchIn(text)) for (m in WIFI_NAME_BARE.findAll(text)) addGroup(m, 1, Entity.Kind.WifiName)
             for (m in WIFI_PASS.findAll(text)) addGroup(m, 1, Entity.Kind.WifiPassword)
             // "password mango@1234", no "is" or ":" in between: only when it looks like a password
             if (out.none { it.kind == Entity.Kind.WifiPassword }) for (m in WIFI_PASS_BARE.findAll(text)) addGroup(m, 1, Entity.Kind.WifiPassword)
@@ -111,9 +115,12 @@ object Extractors {
         "(?:order|booking|ticket|tracking|awb|complaint|case|request)\\s*(?:id|no\\.?|number|#)?\\s*[:#\\-]?\\s*#?([A-Z0-9][A-Z0-9\\-]{4,23})$NA",
         RegexOption.IGNORE_CASE,
     )
+    private val ORDER_SHAPED = Regex("(?<![A-Za-z0-9])(OD\\d{10,}|\\d{3}-\\d{7}-\\d{7})(?![A-Za-z0-9])")
+    private val WIFI_NAME_BARE = Regex("(?i)(?:network|ssid)\\s+(?!is\\b|name\\b|password\\b)([A-Za-z0-9_.\\-]{2,32})(?=[\\s,.;]|$)")
+    private val WIFI_PASS_WORD = Regex("(?i)\\b(?:password|pass|pwd)\\b")
     private val ORDER_HASH = Regex("#([A-Z]{1,6}-?\\d{4,}|\\d{6,})$NA")
     private val OTP_BEFORE = Regex("(?:otp|one[\\s-]time password|verification code|security code)\\D{0,25}?(\\d{4,8})$NA", RegexOption.IGNORE_CASE)
-    private val OTP_AFTER = Regex("$NB(\\d{4,8})\\s+is\\s+(?:your|the)\\s+(?:otp|one[\\s-]time|verification|login|security)", RegexOption.IGNORE_CASE)
+    private val OTP_AFTER = Regex("$NB(\\d{4,8})\\s+is\\s+(?:your|the)\\s+(?:[\\p{L}.&'-]+\\s+){0,3}?(?:otp|one[\\s-]time|verification|login|security|sign[\\s-]?in|confirmation)\\s*(?:code|password|pin)?", RegexOption.IGNORE_CASE)
     private val PHONE = Regex("$NB(?:\\+91[\\s-]?|0)?[6-9]\\d{4}[\\s-]?\\d{5}$NA")
     // name@okaxis, 98765xxxxx@ybl: like an email but the handle has no dot
     private val UPI_ID = Regex("(?<![\\w.@-])[A-Za-z0-9._-]{2,64}@(?:ok)?[A-Za-z]{2,20}(?![\\w.@-])")

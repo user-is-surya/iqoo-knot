@@ -47,6 +47,8 @@ object RulesRouter {
 
         POLL.find(t)?.let { return Route(CardType.Poll, Direction.YouOwe, true, "a poll") }
         RENEWAL.find(t)?.let { return Route(CardType.Renewal, Direction.YouOwe, true, "a trial, renewal or return window") }
+        // "your refund has been credited": the money is already back, that's a receipt, not a new promise
+        if (REFUND_DONE.containsMatchIn(t) && !STILL_COMING.containsMatchIn(t)) return Route(CardType.Reference, Direction.None, true, "money already came back")
         REFUND.find(t)?.let { return Route(CardType.Refund, Direction.OwedToYou, true, "\"${it.value.trim()}\"") }
 
         // "I'll return your 500", "un 500 sunday tharen", "तुम्हारे 300 रुपये लौटा दूंगा": giving money back is an IOU, not a task
@@ -66,6 +68,8 @@ object RulesRouter {
 
         BILL.find(t)?.let { return Route(CardType.Bill, Direction.YouOwe, true, "\"${it.value.trim()}\"") }
         DELIVERY.find(t)?.let { return Route(CardType.Delivery, Direction.OwedToYou, true, "\"${it.value.trim()}\"") }
+        // "can you call me back?" from someone else: the call is yours to make
+        if (fromMe != true) CALL_ME.find(t)?.let { return Route(CardType.Callback, Direction.YouOwe, true, "\"${it.value.trim()}\"") }
         CALLBACK.find(t)?.let {
             val dir = if (iSpeak && fromMe == true) Direction.YouOwe else Direction.OwedToYou
             return Route(CardType.Callback, dir, true, "\"${it.value.trim()}\"")
@@ -143,7 +147,7 @@ object RulesRouter {
         "கட்டண${TA}", "மின் கட்டண${TA}", "பில்", "பில்லு", "பில்லை", "பில்ல", "செலுத்தவும்", "செலுத்த வேண்டிய${TA}", "நிலுவை${TA}", "வாடகை${TA}",
         "தவணை${TA}", "ரீசார்ஜ்${TA}", "பிரீமியம்${TA}", "बिल", "बिजली", "బిల్లు", "ಬಿಲ್", "ബിൽ", "বিল", "factura", "facture", "rechnung",
     )
-    private val DELIVERY = rx("out for delivery", "will be delivered", "deliver(?:ed|y)? (?:by|on|today|tomorrow)", "pick ?up", "shipped", "dispatched", "arriving", "courier",
+    private val DELIVERY = rx("out for delivery", "will be delivered", "deliver(?:ed|y)? (?:by|on|today|tomorrow)", "pick ?up", "shipped", "dispatched", "arriving", "will arrive", "arrive (?:in|by|on|today|tomorrow)", "llegará", "sera livré", "courier",
         "parcel", "package", "deliver (?:hoga|ho jayega|ho jaega|aagum|aaidum)", "டெலிவரி${TA}", "டெலிவர்${TA}", "பார்சல்${TA}",
         "வந்து சேரும்", "வந்துவிடும்", "கூரியர்${TA}", "அனுப்பப்பட்டது", "பிக்கப்${TA}", "डिलीवर[\\p{L}\\p{M}]*", "पार्सल", "డెలివరీ", "పార్సెల్",
         "ಡೆಲಿವರಿ", "ಪಾರ್ಸೆಲ್", "ഡെലിവറി", "പാഴ്സൽ", "ডেলিভারি", "পার্সেল", "zugestellt", "paket", "livré", "livraison", "entrega", "paquete")
@@ -179,8 +183,11 @@ object RulesRouter {
     )
     private val THEY_WILL = rx("we will", "we'?ll", "will be (?:sent|shared|processed|resolved|done)", "will reach you", "will update you",
         "${W}(?:ப்போம்|வோம்)", "${W}ப்படும்")
+    private val REFUND_DONE = rx("has been credited", "have been credited", "was credited", "is credited", "credited to your (?:account|a/c|card|bank)", "refunded successfully", "successfully refunded")
+    private val STILL_COMING = rx("will", "within", "in \\d+(?:\\s*-\\s*\\d+)? (?:working |business )?days?", "expected", "by \\d", "shortly")
+    private val CALL_ME = rx("call me back", "call me", "give me a call", "ring me")
     private val EVENT = rx(
-        "meeting", "meet", "party", "function", "wedding", "marriage", "reception", "event", "venue", "class", "lecture", "exam", "interview",
+        "meeting", "meet", "meetup", "meet-up", "lunch", "dinner", "get together", "get-together", "review", "அப்பாயிண்ட்மெண்ட்${TA}", "अपॉइंटमेंट", "party", "function", "wedding", "marriage", "reception", "event", "venue", "class", "lecture", "exam", "interview",
         "webinar", "seminar", "workshop", "match", "show", "concert", "appointment", "invite", "invitation", "celebration", "hackathon",
         "திருமண[\\p{L}\\p{M}]*", "வரவேற்பு${TA}", "கூட்ட${TA}", "மீட்டிங்${TA}", "விழா${TA}", "நிகழ்ச்சி${TA}", "சந்திப்பு${TA}", "தேர்வு${TA}", "பரீட்சை${TA}",
         "வகுப்பு${TA}", "கிளாஸ்${TA}", "பார்ட்டி${TA}", "பிறந்தநாள்${TA}", "நிச்சயதார்த்த${TA}", "விருந்து${TA}", "நேர்காணல்${TA}", "இன்டர்வியூ${TA}", "शादी", "रिसेप्शन", "मीटिंग", "पार्टी", "समारोह",
