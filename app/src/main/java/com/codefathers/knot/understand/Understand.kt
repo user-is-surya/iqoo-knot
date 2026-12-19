@@ -128,6 +128,7 @@ object Understand {
             type = route.type, direction = route.direction, title = title, counterparty = counterparty,
             amountPaise = amount, filledBy = "rules", sourcePackage = sourcePackage, sourceLabel = sourceLabel,
             tier0Millis = (System.nanoTime() - t0) / 1_000_000,
+            place = placeOf(text, route.type),
         )
     }
 
@@ -136,6 +137,17 @@ object Understand {
     private val FROM = Regex("(?:^|\\n)\\s*(?:from|by|sent by)\\s*:?\\s*([A-Z][\\w&.'-]*(?:\\s+[A-Z][\\w&.'-]*){0,3})")
     private val SIGNED = Regex("(?:-|–|team|regards,?)\\s*([A-Z][\\w&.'-]+(?:\\s+[A-Z][\\w&.'-]+)?)\\s*$")
     private val OWE_NAME_CS = Regex("(?:owe|owes|pay|give)\\s+(?!me\\b|you\\b|u\\b|him\\b|her\\b|them\\b)([A-Z][a-z]+)", RegexOption.IGNORE_CASE)
+
+    // "at BIEC, Tumkur Road, Bengaluru", "venue: Cubbon Park": a capitalised name after at/venue,
+    // up to the end of the sentence. "at 6 PM" starts with a digit, so it never matches.
+    private val PLACE_AT = Regex("(?:\\bat|\\bvenue\\s*(?:is|:|-)?|@)\\s+((?:[A-Z][\\p{L}'&.-]*|[0-9]+[A-Za-z]*)(?:[ ,]+(?:[A-Z0-9][\\p{L}0-9'&.-]*|of|the|near|opp\\.?)){0,7})")
+
+    /** Where an event is, for Directions when the model isn't there to say. */
+    fun placeOf(text: String, type: CardType): String? {
+        if (type != CardType.Event && type != CardType.Place) return null
+        return PLACE_AT.findAll(text).map { it.groupValues[1].substringBefore(". ").trim().trimEnd('.', ',', '-') }
+            .firstOrNull { p -> p.length >= 3 && p.first().isLetter() && p.split(Regex("[ ,]+")).size <= 8 }
+    }
 
     fun guessCounterparty(text: String): String? {
         FROM.find(text)?.let { return it.groupValues[1].trim() }

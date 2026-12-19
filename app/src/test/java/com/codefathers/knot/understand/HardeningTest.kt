@@ -94,6 +94,23 @@ class HardeningTest {
         }
     }
 
+    @Test fun placesForDirectionsWithoutTheModel() {
+        val rows = listOf(
+            "Alumni meetup this Saturday 6 PM at BIEC, Tumkur Road, Bengaluru. Dinner after." to "BIEC, Tumkur Road, Bengaluru",
+            "Meetup on Sunday 4 PM at Cubbon Park, Bengaluru. Bring your laptop." to "Cubbon Park, Bengaluru",
+            "Team lunch on Tuesday 1 PM at Meghana Foods, Koramangala" to "Meghana Foods, Koramangala",
+        )
+        for ((text, place) in rows) {
+            val d = one(text, null)!!
+            assertEquals(text, place, d.place)
+            assertTrue(text, "maps" in Actions.kinds(ActionInput.of(d)))
+        }
+        // a time, a room or no place at all: no Directions
+        assertNull(one("Meeting at 6 PM tomorrow", null)?.place)
+        val room = one("Project review on Monday 11 AM at Seminar Hall 2", null)
+        assertFalse("maps" in Actions.kinds(ActionInput.of(room!!)))
+    }
+
     @Test fun theSenderIsTheOtherSide() {
         val rows = listOf(
             Triple("I'll return your 500 tomorrow", "Ravi", "Ravi"),
