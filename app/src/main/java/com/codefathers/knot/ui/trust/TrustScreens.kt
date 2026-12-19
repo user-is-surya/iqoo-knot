@@ -1,5 +1,6 @@
 package com.codefathers.knot.ui.trust
 
+import androidx.compose.ui.semantics.semantics
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.TrafficStats
@@ -72,11 +73,7 @@ private fun Page(title: String, blurb: String, onBack: () -> Unit, content: Lazy
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item {
-                TextButton(onClick = onBack) { Text("Back") }
-                Text(title, style = MaterialTheme.typography.headlineLarge)
-                Text(blurb, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
-            }
+            item { com.codefathers.knot.ui.components.KnotTopBar(title, onBack, sub = blurb) }
             content()
         }
     }
@@ -84,15 +81,16 @@ private fun Page(title: String, blurb: String, onBack: () -> Unit, content: Lazy
 
 @Composable
 private fun Tile(content: @Composable () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
-    }
+    com.codefathers.knot.ui.components.KnotCard { content() }
 }
 
 @Composable
 private fun Fact(ok: Boolean, title: String, body: String) = Tile {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(if (ok) "✓" else "!", color = if (ok) KnotColors.Untied else KnotColors.Red, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        com.codefathers.knot.ui.components.KnotIcon(
+            if (ok) com.codefathers.knot.ui.components.KnotIcons.Check else com.codefathers.knot.ui.components.KnotIcons.Warning,
+            if (ok) "Yes" else "Not yet", tint = if (ok) KnotColors.Untied else MaterialTheme.colorScheme.primary, size = 20.dp,
+        )
         Spacer(Modifier.width(10.dp))
         Text(title, style = MaterialTheme.typography.titleMedium)
     }
@@ -126,15 +124,19 @@ fun PrivacyScreen(onBack: () -> Unit) {
 
     Page("Privacy", "What Knot sees, where it keeps it, and proof that it stays on this phone.", onBack) {
         item {
-            Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+            val cs = MaterialTheme.colorScheme
+            Surface(color = cs.inverseSurface, contentColor = cs.inverseOnSurface, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
                 Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(if (sent < 0) "Not reported" else "%,d bytes".format(shown), color = Color.White, fontSize = 40.sp, fontWeight = FontWeight.Bold)
-                    Text(if (sinceDownload) "sent by Knot since Gemma finished downloading" else "sent by Knot since this phone started", color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
-                    Text("Counted live by Android for Knot's app ID ($uid).", color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(if (sent < 0) "Not reported" else "%,d".format(shown), style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"))
+                        if (sent >= 0) Text(" bytes", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
+                    }
+                    Text(if (sinceDownload) "sent by Knot since the model finished downloading" else "sent by Knot since this phone started", color = cs.inverseOnSurface.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
+                    Text("Counted live by Android for Knot's app ID ($uid), not by Knot.", color = cs.inverseOnSurface.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
                     if (airplane) {
                         Spacer(Modifier.padding(top = 6.dp))
-                        Surface(color = Color.White.copy(alpha = 0.18f), shape = RoundedCornerShape(50)) {
-                            Text("✈  Airplane mode on: still working", color = Color.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
+                        Surface(color = KnotColors.Saffron, contentColor = KnotColors.Ink, shape = com.codefathers.knot.ui.theme.Radii.tag) {
+                            Text("Airplane mode on. Knot still works.", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }

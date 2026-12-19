@@ -129,29 +129,29 @@ fun FieldsEditor(f: Fields, onChange: (Fields) -> Unit, original: Fields? = null
         OutlinedTextField(
             value = f.title, onValueChange = { onChange(f.copy(title = it)) },
             label = { Text("What") }, textStyle = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
         )
         TitleLanguage(f.title) { onChange(f.copy(title = it)) }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlinedTextField(
                 value = f.who, onValueChange = { onChange(f.copy(who = it)) }, label = { Text("Who") },
-                singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
+                singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
             )
             OutlinedTextField(
                 value = f.amount, onValueChange = { v -> onChange(f.copy(amount = v.filter { it.isDigit() || it == '.' || it == ',' })) },
-                label = { Text("₹ Amount") }, singleLine = true, modifier = Modifier.weight(0.8f), shape = RoundedCornerShape(14.dp),
+                label = { Text("₹ Amount") }, singleLine = true, modifier = Modifier.weight(0.8f), shape = RoundedCornerShape(12.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             )
         }
         OutlinedTextField(
             value = f.place, onValueChange = { onChange(f.copy(place = it)) }, label = { Text("Where") },
-            singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+            singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AssistChip(onClick = { pickDate = true }, label = { Text(f.date?.let { "Due ${fmtDay(it)}" } ?: "Add a due date") })
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.codefathers.knot.ui.components.ActionChip(f.date?.let { "Due ${fmtDay(it)}" } ?: "Add a due date", onClick = { pickDate = true }, icon = com.codefathers.knot.ui.components.KnotIcons.Calendar)
             if (f.date != null) {
-                AssistChip(onClick = { pickTime = true }, label = { Text(f.time?.let { fmtTime(it) } ?: "Add a time") })
-                TextButton(onClick = { onChange(f.copy(date = null, time = null, explanation = null)) }) { Text("No date") }
+                com.codefathers.knot.ui.components.ActionChip(f.time?.let { fmtTime(it) } ?: "Add a time", onClick = { pickTime = true }, icon = com.codefathers.knot.ui.components.KnotIcons.Clock)
+                com.codefathers.knot.ui.components.KnotButton("No date", { onChange(f.copy(date = null, time = null, explanation = null)) }, kind = com.codefathers.knot.ui.components.ButtonKind.Quiet)
             }
         }
         val unchanged = original != null && f.date == original.date && f.time == original.time

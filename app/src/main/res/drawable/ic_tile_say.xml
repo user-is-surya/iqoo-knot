@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Say it to Knot: a mic in the same stroke style as Knot's own icons -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M12,3.5a3,3 0,0 0,-3 3v5a3,3 0,0 0,6 0v-5a3,3 0,0 0,-3 -3z M6,11.5a6,6 0,0 0,12 0 M12,17.5v3"
+        android:strokeWidth="2" android:strokeColor="#FFFFFFFF" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" />
+</vector>

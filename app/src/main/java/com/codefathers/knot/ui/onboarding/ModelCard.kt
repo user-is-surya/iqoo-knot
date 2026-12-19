@@ -34,7 +34,7 @@ fun ModelCard() {
     val model = remember(progress?.state) { Gemma.candidates(context).firstOrNull() }
     val gb = ModelDownload.totalBytes(missing) / 1e9
 
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val p = progress
             when {

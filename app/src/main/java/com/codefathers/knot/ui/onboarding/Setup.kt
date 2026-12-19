@@ -237,16 +237,22 @@ fun SetupScreen(onDone: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Text("Set up Knot", style = MaterialTheme.typography.headlineLarge)
-                Text(
-                    "A few switches so Knot can catch promises in any app. Everything stays on this phone.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
-                )
+                // what Knot is, in one screen: the mark, the tagline, and the three moves
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                    com.codefathers.knot.ui.components.KnotGlyph(MaterialTheme.colorScheme.primary, Modifier.size(56.dp))
+                    Text("Select. Remember. Do.", style = MaterialTheme.typography.headlineLarge)
+                    Text(
+                        "Pick text in any app, or hold the side key on a chat. Knot ties a knot for every promise in it, " +
+                            "reminds you when it's due, and unties it when the money comes back. All of it on this phone.",
+                        style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    com.codefathers.knot.ui.components.SectionTitle("Set up, one step at a time")
+                }
             }
+            val next = state.indexOfFirst { it == false }
             items(steps.indices.toList(), key = { steps[it].key }) { i ->
                 val s = steps[i]
-                StepCard(i + 1, s, state[i]) {
+                StepCard(i + 1, s, state[i], isNext = i == next) {
                     if (s.key == "notify" && Build.VERSION.SDK_INT >= 33) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
                     else if (s.key == "tile" && Build.VERSION.SDK_INT >= 33) Setup.askForTile(context)
                     else if (s.key == "say") {
@@ -262,26 +268,29 @@ fun SetupScreen(onDone: () -> Unit) {
             item { ModelCard() }
             item {
                 val ready = steps.indices.filter { !steps[it].optional }.all { state[it] != false }
-                Button(
-                    onClick = onDone, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(18.dp),
-                ) { Text(if (ready) "All set" else "Finish later", style = MaterialTheme.typography.labelLarge) }
+                com.codefathers.knot.ui.components.KnotButton(
+                    if (ready) "All set. Open my knots" else "Finish later", onDone,
+                    modifier = Modifier.fillMaxWidth(),
+                    kind = if (ready) com.codefathers.knot.ui.components.ButtonKind.Primary else com.codefathers.knot.ui.components.ButtonKind.Secondary,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun StepCard(n: Int, s: Step, done: Boolean?, onFix: () -> Unit) {
+private fun StepCard(n: Int, s: Step, done: Boolean?, isNext: Boolean, onFix: () -> Unit) {
     val dot by animateColorAsState(
         when (done) { true -> KnotColors.Untied; false -> MaterialTheme.colorScheme.primary; null -> MaterialTheme.colorScheme.outline },
         label = "dot",
     )
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+    com.codefathers.knot.ui.components.KnotCard(padding = 0.dp) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
             Box(Modifier.size(30.dp), contentAlignment = Alignment.Center) {
                 Surface(color = dot, shape = CircleShape, modifier = Modifier.size(28.dp)) {
                     Box(contentAlignment = Alignment.Center) {
-                        Text(if (done == true) "✓" else "$n", color = Color.White, fontWeight = FontWeight.Bold)
+                        if (done == true) com.codefathers.knot.ui.components.KnotIcon(com.codefathers.knot.ui.components.KnotIcons.Check, "Done", tint = Color.White, size = 18.dp)
+                        else Text("$n", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -292,9 +301,10 @@ private fun StepCard(n: Int, s: Step, done: Boolean?, onFix: () -> Unit) {
                 if (done != true) {
                     Text(s.how, style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                        if (s.key == "notify") Button(onClick = onFix, shape = RoundedCornerShape(14.dp)) { Text("Allow") }
+                        val kind = if (isNext) com.codefathers.knot.ui.components.ButtonKind.Primary else com.codefathers.knot.ui.components.ButtonKind.Secondary
+                        if (s.key == "notify") com.codefathers.knot.ui.components.KnotButton("Allow", onFix, kind = kind)
                         else if (s.key == "tile" && Build.VERSION.SDK_INT < 33) Unit
-                        else OutlinedButton(onClick = onFix, shape = RoundedCornerShape(14.dp)) { Text(s.action) }
+                        else com.codefathers.knot.ui.components.KnotButton(s.action, onFix, kind = kind)
                     }
                 } else {
                     Text("Done", style = MaterialTheme.typography.labelMedium, color = KnotColors.Untied)

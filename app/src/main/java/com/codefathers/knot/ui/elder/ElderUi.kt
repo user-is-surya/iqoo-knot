@@ -75,7 +75,7 @@ fun ReadAloud(k: Knot) {
                 onClick = { if (speakingNow) Voice.stop() else read(lang) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
                 shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                colors = ButtonDefaults.buttonColors(containerColor = com.codefathers.knot.ui.theme.Brand.look.cta, contentColor = androidx.compose.ui.graphics.Color.White),
             ) { Text(if (speakingNow) "Stop reading" else "Read aloud", style = MaterialTheme.typography.titleLarge) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (l in SpeakLang.entries) {
@@ -108,7 +108,7 @@ fun ElderSettingsCard() {
     var missing by remember { mutableStateOf<SpeakLang?>(null) }
     fun update(p: ElderPrefs) = Elder.set(context, p)
 
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -121,7 +121,7 @@ fun ElderSettingsCard() {
                 Spacer(Modifier.width(12.dp))
                 Switch(
                     checked = prefs.on, onCheckedChange = { update(prefs.copy(on = it)) },
-                    colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary),
+                    colors = SwitchDefaults.colors(checkedTrackColor = com.codefathers.knot.ui.theme.Brand.look.cta, checkedThumbColor = androidx.compose.ui.graphics.Color.White, checkedBorderColor = androidx.compose.ui.graphics.Color.Transparent),
                 )
             }
             if (!prefs.on) return@Column
@@ -157,7 +157,7 @@ fun ElderSettingsCard() {
 private fun SwitchRow(text: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Switch(checked = on, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary))
+        Switch(checked = on, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = com.codefathers.knot.ui.theme.Brand.look.cta, checkedThumbColor = androidx.compose.ui.graphics.Color.White, checkedBorderColor = androidx.compose.ui.graphics.Color.Transparent))
     }
 }
 

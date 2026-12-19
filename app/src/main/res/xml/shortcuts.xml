@@ -11,4 +11,9 @@
             android:targetPackage="com.codefathers.knot"
             android:targetClass="com.codefathers.knot.capture.voice.SayActivity" />
     </shortcut>
+    <!-- "Remember" and "Do" as direct-share targets in the system share sheet (see ShareTargets.kt) -->
+    <share-target android:targetClass="com.codefathers.knot.capture.ShareActivity">
+        <data android:mimeType="text/plain" />
+        <category android:name="com.codefathers.knot.category.SHARE_TARGET" />
+    </share-target>
 </shortcuts>

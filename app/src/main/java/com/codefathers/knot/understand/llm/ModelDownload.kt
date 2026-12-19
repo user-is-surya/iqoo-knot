@@ -120,13 +120,13 @@ object ModelDownload {
     internal fun channel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Getting Gemma", NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Model download", NotificationManager.IMPORTANCE_LOW))
         }
     }
 
     internal fun notification(context: Context, done: Long, total: Long) =
         NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_knot)
+            .setSmallIcon(R.drawable.ic_stat_knot).setColor(0xFFC81E2C.toInt())
             .setContentTitle("Getting Gemma for Knot")
             .setContentText("%.1f of %.1f GB · once only, then Knot works offline".format(done / 1e9, total / 1e9))
             .setProgress(1000, if (total > 0) (done * 1000 / total).toInt() else 0, total <= 0)

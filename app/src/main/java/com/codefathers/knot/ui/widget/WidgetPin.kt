@@ -28,7 +28,7 @@ fun WidgetPinRow() {
     val manager = remember { AppWidgetManager.getInstance(context) }
     val canPin = remember { manager.isRequestPinAppWidgetSupported }
     val placed = remember { TodayWidget.ids(context).isNotEmpty() }
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Today widget", style = MaterialTheme.typography.titleMedium)

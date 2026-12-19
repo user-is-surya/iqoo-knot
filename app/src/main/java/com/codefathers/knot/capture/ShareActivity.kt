@@ -47,7 +47,9 @@ class ShareActivity : ComponentActivity() {
             val body = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
             val text = listOfNotNull(subject?.takeIf { it.isNotBlank() && !body.contains(it) }, body).joinToString("\n")
             Log.i(ProcessTextActivity.TAG, "mode=Share from=$pkg len=${text.length}")
-            capture = Capture(CaptureMode.Remember, text, true, pkg, label, now)
+            // picked "Do" in the share sheet's direct-share row: open the Do sheet instead
+            val viaDo = intent.getStringExtra(Intent.EXTRA_SHORTCUT_ID) == ShareTargets.DO
+            capture = Capture(if (viaDo) CaptureMode.Do else CaptureMode.Remember, text, true, pkg, label, now)
         } else {
             Log.i(ProcessTextActivity.TAG, "mode=Share from=$pkg files=${uris.size} type=${intent.type}")
             if (intent.type?.startsWith("audio/") == true) lifecycleScope.launch {

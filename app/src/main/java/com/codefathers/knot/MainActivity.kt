@@ -23,6 +23,10 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // design comparison only: adb shell am start -S -n .../.MainActivity --es knot_look ink|paper
+        intent?.getStringExtra("knot_look")?.let {
+            com.codefathers.knot.ui.theme.LookPref.set(this, if (it == "ink") com.codefathers.knot.ui.theme.LookStyle.Ink else com.codefathers.knot.ui.theme.LookStyle.Paper)
+        }
         val prefs = getSharedPreferences("knot", MODE_PRIVATE)
         if (!prefs.getBoolean("setup_seen", false) && !com.codefathers.knot.ui.onboarding.Setup.allRequiredDone(this)) screen.value = "setup"
         take(intent)

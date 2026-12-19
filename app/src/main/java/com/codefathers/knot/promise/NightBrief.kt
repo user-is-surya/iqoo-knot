@@ -95,7 +95,7 @@ object NightBrief {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_knot)
+            .setSmallIcon(R.drawable.ic_stat_knot).setColor(0xFFC81E2C.toInt())
             .setColor(0xFFC81E2C.toInt())
             .setContentTitle(title)
             .setContentText(lines.firstOrNull() ?: lateLine)

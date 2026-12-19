@@ -103,7 +103,7 @@ fun ReplyCard(k: Knot) {
                             },
                             enabled = text.isNotBlank(),
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                            colors = ButtonDefaults.buttonColors(containerColor = com.codefathers.knot.ui.theme.Brand.look.cta, contentColor = androidx.compose.ui.graphics.Color.White),
                         ) { Text("Send…") }
                         if (lang != ReplyLang.English && canRewrite) {
                             TextButton(onClick = {

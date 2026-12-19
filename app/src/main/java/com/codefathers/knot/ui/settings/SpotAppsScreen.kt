@@ -53,7 +53,7 @@ fun SpotAppsScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
-                TextButton(onClick = onBack) { Text("Back") }
+                com.codefathers.knot.ui.components.BackButton(onBack)
                 Text("Apps Knot may notice", style = MaterialTheme.typography.headlineMedium)
                 Text(
                     "When a notification from one of these holds a promise (a refund date, a pickup, money someone owes you), Knot asks \"Tie it?\". It reads them on this phone and keeps nothing unless you tap.",
@@ -61,7 +61,7 @@ fun SpotAppsScreen(onBack: () -> Unit) {
                     modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
                 )
                 if (!allowed) {
-                    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp)) {
                             Text("Let Knot see notifications", style = MaterialTheme.typography.titleMedium)
                             Text("Android asks once. You can take it back any time.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -71,7 +71,7 @@ fun SpotAppsScreen(onBack: () -> Unit) {
                 }
             }
             items(apps, key = { it.first }) { (pkg, label) ->
-                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                         Switch(checked = pkg in picked, onCheckedChange = { on ->

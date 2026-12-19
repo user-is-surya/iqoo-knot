@@ -82,7 +82,7 @@ fun FillScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item {
-                TextButton(onClick = onBack) { Text("Back") }
+                com.codefathers.knot.ui.components.BackButton(onBack)
                 Text("Knot Fill", style = MaterialTheme.typography.headlineLarge)
                 Text(
                     "Fills sign-up and other forms in any app from the details below. Keep one persona per side of your life. On a form you see \"Fill as Personal\", \"Fill as Work\" and so on, the right one first, and nothing is typed until you tap it.",
@@ -92,7 +92,7 @@ fun FillScreen(onBack: () -> Unit) {
                 )
             }
             item {
-                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(if (on) "Knot Fill is on" else "Knot Fill is off", style = MaterialTheme.typography.titleMedium)
@@ -151,7 +151,7 @@ fun FillScreen(onBack: () -> Unit) {
                 ) { Text(if (savedNote) "Saved" else "Save") }
             }
             if (shopInstalled(context)) item {
-                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     Column(Modifier.padding(16.dp)) {
                         Text("Watch Knot Agent do it", style = MaterialTheme.typography.titleMedium)
                         Text(

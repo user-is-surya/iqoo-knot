@@ -31,6 +31,7 @@ class KnotApp : Application() {
         super.onCreate()
         instance = this
         Features.start(this)
+        appScope.launch { runCatching { com.codefathers.knot.capture.ShareTargets.publish(this@KnotApp) } }
         appScope.launch { FeatureHooks.restore(this@KnotApp) }
         // a fresh phone fetches Gemma by itself (waits for Wi-Fi)
         appScope.launch { runCatching { ModelDownload.start(this@KnotApp) } }

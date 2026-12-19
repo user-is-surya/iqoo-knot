@@ -20,7 +20,7 @@ class KnotTileService : TileService() {
     override fun onStartListening() {
         qsTile?.apply {
             state = Tile.STATE_INACTIVE
-            if (Build.VERSION.SDK_INT >= 29) subtitle = "this screen"
+            if (Build.VERSION.SDK_INT >= 29) subtitle = "This screen"
             updateTile()
         }
     }

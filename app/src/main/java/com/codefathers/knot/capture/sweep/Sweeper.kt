@@ -140,7 +140,7 @@ object Sweeper {
         )
         val whenText = d.due?.let { "${fmtDay(it.date)}${it.time?.let { t -> ", " + fmtTime(t) } ?: ""}" }
         val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_knot)
+            .setSmallIcon(R.drawable.ic_stat_knot).setColor(0xFFC81E2C.toInt())
             .setColor(0xFFC81E2C.toInt())
             .setContentTitle("A ${d.type.label.lowercase()} in your screenshot")
             .setContentText(listOfNotNull(d.title, whenText).joinToString(" · "))

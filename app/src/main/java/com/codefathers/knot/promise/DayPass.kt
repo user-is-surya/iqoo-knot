@@ -112,7 +112,7 @@ object DayPass {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val b = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_knot)
+            .setSmallIcon(R.drawable.ic_stat_knot).setColor(0xFFC81E2C.toInt())
             .setColor(0xFFF2A51A.toInt())
             .setContentTitle(k.title)
             .setContentText(line1)

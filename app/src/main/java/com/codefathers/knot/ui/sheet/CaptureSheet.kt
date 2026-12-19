@@ -1,5 +1,27 @@
 package com.codefathers.knot.ui.sheet
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.getValue
+import com.codefathers.knot.ui.components.*
+import com.codefathers.knot.ui.theme.AmountStyle
+import com.codefathers.knot.ui.theme.Haptics
+import com.codefathers.knot.ui.theme.Motion
+import com.codefathers.knot.ui.theme.Radii
 import com.codefathers.knot.understand.ScamVerdict
 import com.codefathers.knot.understand.Scam
 import com.codefathers.knot.knots.CardType
@@ -240,8 +262,10 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = state,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.background,
+        shape = Radii.sheet,
+        scrimColor = Color.Black.copy(alpha = 0.42f),
+        dragHandle = { SheetHandle() },
     ) {
         Column(
             Modifier
@@ -318,10 +342,10 @@ private fun keepPicture(context: android.content.Context, uri: android.net.Uri?)
 @Composable
 internal fun SheetHeader(title: String, sub: String?) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        KnotGlyph(MaterialTheme.colorScheme.primary, Modifier.size(26.dp))
-        Spacer(Modifier.width(10.dp))
+        KnotGlyph(MaterialTheme.colorScheme.primary, Modifier.size(32.dp))
+        Spacer(Modifier.width(12.dp))
         Column {
-            Text(title, style = MaterialTheme.typography.titleLarge)
+            Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -398,24 +422,29 @@ private fun FoundList(
             for (d in old) AlreadyRow(d, d.updatesKnotId?.let { openTitles[it] } ?: d.title, onOpen = { onOpen(d) })
         }
     }
-    if (fresh.size > 1) PrimaryButton("Tie all ${fresh.size}", onTieAll)
+    if (fresh.size > 1) KnotButton("Tie all ${fresh.size}", onTieAll, modifier = Modifier.fillMaxWidth(), haptic = true)
     PrivacyLine(if (transcript.isChat) "Only this screen was read, because you asked. It stays on this phone." else "Read and kept on this phone. Nothing was sent anywhere.")
 }
 
 /** A scam, said plainly: what it is, why we think so, and what to do. Never tied. */
 @Composable
 private fun ScamCard(line: ChatLine, v: ScamVerdict) {
-    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("This looks like a scam", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onErrorContainer)
-            for (r in v.reasons.take(4)) Text("• It $r", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+    val cs = MaterialTheme.colorScheme
+    Surface(color = cs.errorContainer, contentColor = cs.onErrorContainer, shape = Radii.card, modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                KnotIcon(KnotIcons.Warning, null, tint = cs.onErrorContainer)
+                Spacer(Modifier.width(10.dp))
+                Text("This looks like a scam", style = MaterialTheme.typography.titleLarge)
+            }
+            for (r in v.reasons.take(4)) Text("It $r", style = MaterialTheme.typography.bodyMedium)
             Text(
-                "Don't click its link, call its number or share any code. Banks and the EB never ask for KYC or payment through a message. " +
+                "Don't tap its link, call its number or share any code. Banks and the EB never ask for KYC or payment by message. " +
                     "Report it at sancharsaathi.gov.in (Chakshu) or call 1930.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer,
+                style = MaterialTheme.typography.bodySmall,
             )
-            Text("“${line.text.trim().take(160)}”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.75f), maxLines = 3, overflow = TextOverflow.Ellipsis)
-            Text("Knot didn't save this.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+            SourceQuote(line.text.trim().take(160), maxLines = 3)
+            Text("Knot didn't save this.", style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -423,18 +452,16 @@ private fun ScamCard(line: ChatLine, v: ScamVerdict) {
 @Composable
 private fun CatchUpCard(lines: List<CatchUpLine>, t: Transcript) {
     var open by remember { mutableStateOf<Int?>(null) }
-    Surface(color = KnotColors.Saffron.copy(alpha = 0.14f), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+    val cs = MaterialTheme.colorScheme
+    Surface(color = cs.secondaryContainer, contentColor = cs.onSecondaryContainer, shape = Radii.card, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Catch-up", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Catch-up", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
             for (l in lines) {
-                Column(Modifier.fillMaxWidth().clickable { open = if (open == l.line) null else l.line }) {
-                    Text((if (l.mention) "@ " else "• ") + l.say, style = MaterialTheme.typography.bodyLarge)
+                Column(Modifier.fillMaxWidth().heightIn(min = 40.dp).clickable { open = if (open == l.line) null else l.line }) {
+                    Text((if (l.mention) "@ " else "") + l.say, style = MaterialTheme.typography.bodyLarge)
                     if (open == l.line) {
                         val src = t.lines.getOrNull(l.line)
-                        if (src != null) Text(
-                            (src.speaker?.let { if (it == ChatLine.ME) "You: " else "$it: " } ?: "") + "“${src.text.trim()}”",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (src != null) SourceQuote(src.text.trim(), from = src.speaker?.let { if (it == ChatLine.ME) "You" else it })
                     }
                 }
             }
@@ -445,15 +472,15 @@ private fun CatchUpCard(lines: List<CatchUpLine>, t: Transcript) {
 @Composable
 private fun AlreadyRow(d: Draft, title: String, onOpen: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 6.dp),
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(onClick = onOpen).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        KnotGlyph(KnotColors.Untied, Modifier.size(18.dp), tight = 1f)
-        Spacer(Modifier.width(10.dp))
+        KnotGlyph(KnotColors.Untied, Modifier.size(22.dp), tight = 1f)
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                if (d.mentions > 1) "Mentioned ${d.mentions} times here, nothing new" else "Nothing new here",
+                if (d.mentions > 1) "Said ${d.mentions} times here. Nothing new." else "Nothing new here.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -463,20 +490,26 @@ private fun AlreadyRow(d: Draft, title: String, onOpen: () -> Unit) {
 
 @Composable
 private fun StatusLine(status: ReadStatus, shown: Int, tiedCount: Int) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        val busy = status is ReadStatus.Loading || status == ReadStatus.Reading || status == ReadStatus.Rules
+    val busy = status is ReadStatus.Loading || status == ReadStatus.Reading || status == ReadStatus.Rules
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
         if (busy) {
-            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = KnotColors.Saffron)
+            // the thread drawing itself in, over and over, instead of a spinner
+            val t = rememberInfiniteTransition(label = "reading")
+            val drawn by t.animateFloat(0.1f, 1f, infiniteRepeatable(tween(1100, easing = Motion.standard), RepeatMode.Reverse), label = "drawn")
+            KnotGlyph(KnotColors.Saffron, Modifier.size(20.dp), drawn = drawn, strokeWidth = 2.6f)
             Spacer(Modifier.width(8.dp))
+        } else if (status is ReadStatus.Done) {
+            KnotIcon(KnotIcons.Check, null, tint = KnotColors.Untied, size = 18.dp)
+            Spacer(Modifier.width(6.dp))
         }
         val tiedText = if (tiedCount > 0) "  ·  $tiedCount tied" else ""
         Text(
             when (status) {
-                ReadStatus.Rules, ReadStatus.Reading -> "Gemma is reading the whole thing on the phone…"
-                is ReadStatus.Loading -> "Waking up ${pretty(status.model)} on the phone…"
-                is ReadStatus.Done -> "${pretty(status.model)} read it in %.1f s".format(status.seconds) + tiedText
-                is ReadStatus.Failed -> "Quick read only (Gemma didn't answer)$tiedText"
-                ReadStatus.NoModel -> "Quick read only (no model on this phone)$tiedText"
+                ReadStatus.Rules, ReadStatus.Reading -> "Knot is reading the whole thing on this phone…"
+                is ReadStatus.Loading -> "Getting Knot's reader ready on this phone…"
+                is ReadStatus.Done -> "Read on this phone in %.1f s".format(status.seconds) + tiedText
+                is ReadStatus.Failed -> "Quick read only. The on-phone reader didn't answer.$tiedText"
+                ReadStatus.NoModel -> "Quick read only. Get the on-phone reader in Settings for fuller cards.$tiedText"
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -494,70 +527,78 @@ private fun pretty(label: String?): String = when {
 @Composable
 private fun FoundCard(d: Draft, updatesTitle: String?, poll: PollInfo?, onTie: () -> Unit, onOpen: () -> Unit) {
     val context = LocalContext.current
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TypePill(d.type.label)
-                if (d.direction != Direction.None) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(d.direction.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                }
-                if (d.mentions > 1) {
-                    Spacer(Modifier.width(8.dp))
-                    Text("· said ${d.mentions} times", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+    val cs = MaterialTheme.colorScheme
+    KnotCard(onClick = onOpen, padding = 18.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            KnotTag(d.type.label, toneFor(d.direction))
+            if (d.direction != Direction.None) {
+                Spacer(Modifier.width(8.dp))
+                Text(d.direction.label, style = MaterialTheme.typography.labelMedium, color = directionColor(d.direction))
             }
-            Text(d.title, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            val facts = listOfNotNull(d.counterparty, d.amountPaise?.let(::rupees), d.place)
-            if (facts.isNotEmpty()) {
-                Text(facts.joinToString("  ·  "), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (d.mentions > 1) {
+                Spacer(Modifier.width(8.dp))
+                Text("said ${d.mentions} times", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
             }
-            d.due?.let { due ->
-                Text("Due ${fmtDay(due.date)}${due.time?.let { ", ${fmtTime(it)}" } ?: ""}", style = MaterialTheme.typography.titleMedium)
-                Text(due.explanation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(d.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+        val facts = listOfNotNull(d.counterparty, d.place)
+        if (d.amountPaise != null || facts.isNotEmpty()) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                d.amountPaise?.let { Text(rupees(it), style = AmountStyle.copy(fontSize = 24.sp, lineHeight = 30.sp)); Spacer(Modifier.width(10.dp)) }
+                if (facts.isNotEmpty()) Text(facts.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, modifier = Modifier.padding(bottom = 3.dp))
             }
-            d.dateNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
-            if (updatesTitle != null) {
-                Text("Changes your knot: $updatesTitle", style = MaterialTheme.typography.labelMedium, color = KnotColors.Untied)
-            }
-            val who = when (d.speaker) { null -> null; ChatLine.ME -> "You"; else -> d.speaker }
-            Text(
-                (who?.let { "$it: " } ?: "") + "“${d.text.trim()}”",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-            com.codefathers.knot.ui.ledger.EnglishVersion(d.text.trim())
-            if (poll != null) PollVote(poll)
-            val actions = remember(d) { Actions.forInput(ActionInput.of(d), context).filter { it.id != "share" && !(poll != null && it.id == "open_source") } }
-            if (actions.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (a in actions) AssistChip(onClick = { a.run(context, null, d.title) }, label = { Text(a.label) })
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 2.dp)) {
-                OutlinedButton(onClick = onOpen, shape = RoundedCornerShape(14.dp)) { Text("Edit") }
-                Button(
-                    onClick = onTie,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                ) {
-                    Text(
-                        when {
-                            updatesTitle != null -> "Update it"
-                            d.direction == Direction.None -> "Save it"
-                            else -> "Tie it"
-                        },
-                    )
+        }
+        d.due?.let { due ->
+            Surface(color = cs.surfaceContainer, shape = Radii.field, modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Due ${fmtDay(due.date)}${due.time?.let { ", ${fmtTime(it)}" } ?: ""}", style = MaterialTheme.typography.titleMedium)
+                    WorkingLine(due.explanation)
                 }
             }
         }
+        d.dateNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.primary) }
+        if (updatesTitle != null) {
+            Text("Changes your knot: $updatesTitle", style = MaterialTheme.typography.labelMedium, color = KnotColors.Untied)
+        }
+        val who = when (d.speaker) { null -> null; ChatLine.ME -> "You"; else -> d.speaker }
+        Spacer(Modifier.height(2.dp))
+        SourceQuote(d.text.trim(), from = who, maxLines = 3) {
+            com.codefathers.knot.ui.ledger.EnglishVersion(d.text.trim())
+        }
+        if (poll != null) PollVote(poll)
+        val actions = remember(d) { Actions.forInput(ActionInput.of(d), context).filter { it.id != "share" && !(poll != null && it.id == "open_source") } }
+        if (actions.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                for (a in actions) ActionChip(a.label, onClick = { a.run(context, null, d.title) })
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
+            KnotButton("Edit", onOpen, kind = ButtonKind.Secondary)
+            KnotButton(
+                when {
+                    updatesTitle != null -> "Update it"
+                    d.direction == Direction.None -> "Save it"
+                    else -> "Tie it"
+                },
+                onTie, modifier = Modifier.weight(1f), haptic = true,
+            )
+        }
     }
+}
+
+/** Owed to you is green-ish (it comes back to you), you owe is saffron (your move). */
+@Composable
+internal fun toneFor(d: Direction) = when (d) {
+    Direction.OwedToYou -> TagTone.Owed
+    Direction.YouOwe -> TagTone.Owe
+    else -> TagTone.Neutral
+}
+
+@Composable
+internal fun directionColor(d: Direction) = when (d) {
+    Direction.OwedToYou -> MaterialTheme.colorScheme.tertiary
+    Direction.YouOwe -> MaterialTheme.colorScheme.secondary
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 /** Vote right here: Knot taps the option in the chat underneath, only when you tap it here. */
@@ -608,7 +649,7 @@ private fun PollVote(poll: PollInfo, appLabel: String? = null) {
                         when (r) {
                             KnotReaderService.Vote.Done -> {
                                 voted = if (poll.multi) voted + o.label else setOf(o.label)
-                                note = "Voted for ${o.label} ✓"
+                                note = "Voted for ${o.label}."
                                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
                                 com.codefathers.knot.lab.Lab.logAsync("vote", null, poll.question.take(80), o.label)
                             }
@@ -631,7 +672,7 @@ private fun DraftEditor(draft: Draft, from: String?, onBack: () -> Unit, onTie: 
 
     SheetHeader(if (draft.updatesKnotId != null) "Update the knot" else "Tie a knot", from)
     Column(Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TypePill(draft.type.label)
+        KnotTag(draft.type.label, toneFor(draft.direction))
         FieldsEditor(fields, onChange = { fields = it }, original = original)
 
         val refs = draft.refs.filter { it.kind != Entity.Kind.WifiPassword }
@@ -640,78 +681,67 @@ private fun DraftEditor(draft: Draft, from: String?, onBack: () -> Unit, onTie: 
                 for (r in refs) RefChip(refLabel(r.kind), r.value)
             }
         }
-        Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
-            val who = when (draft.speaker) { null -> null; ChatLine.ME -> "You"; else -> draft.speaker }
-            Text(
-                (who?.let { "$it: " } ?: "") + "“${(draft.fullText ?: draft.text).trim()}”",
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 6,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(14.dp),
-            )
+        val who = when (draft.speaker) { null -> null; ChatLine.ME -> "You"; else -> draft.speaker }
+        SourceQuote((draft.fullText ?: draft.text).trim(), from = who, maxLines = 6) {
+            com.codefathers.knot.ui.ledger.EnglishVersion((draft.fullText ?: draft.text).trim())
         }
-        com.codefathers.knot.ui.ledger.EnglishVersion((draft.fullText ?: draft.text).trim())
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = 52.dp)) { Text("Back") }
-        Button(
-            onClick = { onTie(fields.applyTo(draft)) },
-            modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-        ) {
-            Text(
-                when {
-                    draft.updatesKnotId != null -> "Update it"
-                    fields.direction == Direction.None -> "Save it"
-                    else -> "Tie it"
-                },
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
+        KnotButton("Back", onBack, kind = ButtonKind.Secondary)
+        KnotButton(
+            when {
+                draft.updatesKnotId != null -> "Update it"
+                fields.direction == Direction.None -> "Save it"
+                else -> "Tie it"
+            },
+            { onTie(fields.applyTo(draft)) }, modifier = Modifier.weight(1f), haptic = true,
+        )
     }
 }
 
 @Composable
 private fun TiedView(title: String, count: Int) {
-    val drawn = remember { Animatable(0f) }
-    val tight = remember { Animatable(0f) }
+    val context = LocalContext.current
+    val view = LocalView.current
+    val reduced = remember { Motion.reduced(context) }
+    val drawn = remember { Animatable(if (reduced) 1f else 0f) }
+    val tight = remember { Animatable(if (reduced) 1f else 0f) }
+    val scale = remember { Animatable(1f) }
     LaunchedEffect(Unit) {
-        drawn.animateTo(1f, tween(450, easing = FastOutSlowInEasing))
-        tight.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
+        if (!reduced) {
+            drawn.animateTo(1f, tween(Motion.slow, easing = Motion.emphasizedIn))
+            launch { scale.animateTo(1.08f, tween(120)); scale.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 600f)) }
+            tight.animateTo(1f, tween(Motion.base, easing = Motion.standard))
+        }
+        Haptics.tie(view)
     }
     AnimatedContent(count, transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) }, label = "tied") { n ->
         Column(
-            Modifier.fillMaxWidth().padding(vertical = 18.dp),
+            Modifier.fillMaxWidth().padding(vertical = 24.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            KnotGlyph(MaterialTheme.colorScheme.primary, Modifier.size(96.dp), drawn = drawn.value, tight = tight.value, strokeWidth = 1.8f)
-            Text(if (n > 1) "Tied $n knots" else "Tied", style = MaterialTheme.typography.titleLarge)
-            if (n <= 1) Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("They're in your ledger.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            KnotGlyph(
+                MaterialTheme.colorScheme.primary,
+                Modifier.size(128.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value },
+                drawn = drawn.value, tight = tight.value, strokeWidth = 1.7f,
+            )
+            Text(if (n > 1) "Tied $n knots" else "Tied", style = MaterialTheme.typography.headlineMedium)
+            if (n <= 1) Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            Text("It's in your ledger. Knot will remind you when it's due.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
     }
 }
 
 @Composable
-fun TypePill(label: String) {
-    Text(
-        label.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .background(KnotColors.Saffron.copy(alpha = 0.18f), RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 3.dp),
-    )
-}
+fun TypePill(label: String) = KnotTag(label)
 
 @Composable
 private fun RefChip(label: String, value: String) {
-    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(shape = Radii.field, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.titleMedium)
+            Text(value, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"))
         }
     }
 }
@@ -730,23 +760,15 @@ private fun refLabel(k: Entity.Kind) = when (k) {
 }
 
 @Composable
-internal fun PrimaryButton(text: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-        shape = RoundedCornerShape(16.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-    ) { Text(text, style = MaterialTheme.typography.labelLarge) }
-}
+internal fun PrimaryButton(text: String, onClick: () -> Unit) = KnotButton(text, onClick, modifier = Modifier.fillMaxWidth())
 
 @Composable
 internal fun PrivacyLine(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-    )
+    Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        KnotIcon(KnotIcons.Shield, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 16.dp)
+        Spacer(Modifier.width(6.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 /** Shown while a shared picture or PDF is being read. */
@@ -757,8 +779,10 @@ fun PictureWaitSheet(failed: Boolean, onClose: () -> Unit, voice: Boolean = fals
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = state,
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.background,
+        shape = Radii.sheet,
+        scrimColor = Color.Black.copy(alpha = 0.42f),
+        dragHandle = { SheetHandle() },
     ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 24.dp).navigationBarsPadding().padding(bottom = 16.dp),
@@ -772,9 +796,17 @@ fun PictureWaitSheet(failed: Boolean, onClose: () -> Unit, voice: Boolean = fals
                 )
                 PrimaryButton("Close", onClose)
             } else {
-                LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary)
+                LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
                 PrivacyLine("Read on this phone. Nothing is uploaded.")
             }
         }
     }
+}
+
+@Composable
+internal fun SheetHandle() {
+    Box(
+        Modifier.padding(top = 10.dp, bottom = 6.dp).size(width = 36.dp, height = 4.dp)
+            .background(MaterialTheme.colorScheme.outline, RoundedCornerShape(2.dp)),
+    )
 }

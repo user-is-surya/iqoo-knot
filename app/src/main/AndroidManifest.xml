@@ -272,7 +272,7 @@
         <service
             android:name=".capture.voice.SayTileService"
             android:exported="true"
-            android:icon="@drawable/ic_knot"
+            android:icon="@drawable/ic_tile_say"
             android:label="Say it to Knot"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -284,7 +284,7 @@
         <service
             android:name=".capture.KnotTileService"
             android:exported="true"
-            android:icon="@drawable/ic_knot"
+            android:icon="@drawable/ic_stat_knot"
             android:label="Knot"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

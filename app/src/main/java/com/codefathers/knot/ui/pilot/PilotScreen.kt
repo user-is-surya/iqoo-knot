@@ -90,32 +90,30 @@ fun PilotScreen(onBack: () -> Unit, start: String? = null, onEditPersonas: () ->
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                TextButton(onClick = onBack) { Text("Back") }
-                Text("Get in, get out", style = MaterialTheme.typography.headlineLarge)
-                Text(
-                    "Knot opens the app and fills each step of signing up or logging in with your details. It hands over at passwords, OTPs and the final button. A free trial becomes a knot that warns you two days before it turns paid, and Knot can walk you to the cancel button.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                com.codefathers.knot.ui.components.KnotTopBar(
+                    "Get in, get out", onBack,
+                    sub = "Knot opens the app and fills each step with your details. You type passwords and OTPs and press the final button. A free trial becomes a knot that warns you two days before it turns paid.",
                 )
             }
             if (!reader) item {
-                Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(color = MaterialTheme.colorScheme.errorContainer, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Knot needs screen reading on to do this.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         Spacer(Modifier.width(8.dp))
-                        Button(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text("Turn on") }
+                        com.codefathers.knot.ui.components.KnotButton("Turn on", { runCatching { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } })
                     }
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for ((g, label) in listOf(Goal.SignUp to "Sign up", Goal.LogIn to "Log in", Goal.Cancel to "Cancel a plan")) {
-                        FilterChip(selected = goal == g, onClick = { goal = g }, label = { Text(label) })
-                    }
-                }
+                com.codefathers.knot.ui.components.Segmented(
+                    listOf(Goal.SignUp, Goal.LogIn, Goal.Cancel), goal,
+                    label = { g -> when (g) { Goal.SignUp -> "Sign up"; Goal.LogIn -> "Log in"; else -> "Cancel a plan" } },
+                    onSelect = { goal = it },
+                )
             }
             item {
-                Text("Where", style = MaterialTheme.typography.titleMedium)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                com.codefathers.knot.ui.components.SectionTitle("Where")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp)) {
                     for (s in Services.ALL) FilterChip(selected = service == s && other.isBlank(), onClick = { service = s; other = "" }, label = { Text(s.name) })
                 }
                 OutlinedTextField(
@@ -127,8 +125,8 @@ fun PilotScreen(onBack: () -> Unit, start: String? = null, onEditPersonas: () ->
             }
             if (goal != Goal.Cancel) item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("As", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    TextButton(onClick = onEditPersonas) { Text("Edit personas") }
+                    com.codefathers.knot.ui.components.SectionTitle("As", Modifier.weight(1f))
+                    com.codefathers.knot.ui.components.KnotButton("Edit personas", onEditPersonas, kind = com.codefathers.knot.ui.components.ButtonKind.Quiet)
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     personas.forEachIndexed { i, p ->
@@ -137,19 +135,20 @@ fun PilotScreen(onBack: () -> Unit, start: String? = null, onEditPersonas: () ->
                 }
             }
             if (goal == Goal.SignUp) item {
-                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("It's a free trial", style = MaterialTheme.typography.titleMedium)
                                 Text("Tie a knot so it can't quietly turn paid.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Switch(checked = trial, onCheckedChange = { trial = it })
+                            com.codefathers.knot.ui.components.KnotSwitch(checked = trial, onCheckedChange = { trial = it })
                         }
                         if (trial) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                                for (d in listOf(7, 14, 30, 90)) FilterChip(selected = days == d, onClick = { days = d }, label = { Text("$d days") })
-                            }
+                            com.codefathers.knot.ui.components.Segmented(
+                                listOf(7, 14, 30, 90), days, label = { "$it days" }, onSelect = { days = it },
+                                modifier = Modifier.padding(top = 10.dp),
+                            )
                             OutlinedTextField(
                                 value = price, onValueChange = { price = it.filter(Char::isDigit).take(6) },
                                 label = { Text("Price after, ₹ a month (optional)") }, singleLine = true,
@@ -162,7 +161,8 @@ fun PilotScreen(onBack: () -> Unit, start: String? = null, onEditPersonas: () ->
             }
             item {
                 val name = service?.name ?: other.trim().ifBlank { "this app" }
-                Button(
+                com.codefathers.knot.ui.components.KnotButton(
+                    text = when (goal) { Goal.SignUp -> "Sign me up on $name"; Goal.LogIn -> "Log me in to $name"; Goal.Cancel -> "Walk me to cancel $name" },
                     enabled = reader && (service != null || other.isNotBlank()),
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     onClick = {
@@ -186,12 +186,12 @@ fun PilotScreen(onBack: () -> Unit, start: String? = null, onEditPersonas: () ->
                             }
                         }
                     },
-                ) { Text(when (goal) { Goal.SignUp -> "Sign me up on $name"; Goal.LogIn -> "Log me in to $name"; Goal.Cancel -> "Walk me to cancel $name" }) }
+                )
             }
             item {
-                Text("What Knot never does", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 10.dp))
+                com.codefathers.knot.ui.components.SectionTitle("What Knot never does")
                 Text(
-                    "It never types or keeps a password, OTP, PIN, card or Aadhaar number. It never presses Create account, Pay, Agree, Confirm or Cancel subscription. It skips Google and Facebook sign-in. Every step is in Activity, and Stop is always on screen. The screen is read on this phone by Gemma. Nothing is sent anywhere.",
+                    "It never types or keeps a password, OTP, PIN, card or Aadhaar number. It never presses Create account, Pay, Agree, Confirm or Cancel subscription. It skips Google and Facebook sign-in. Every step is in Activity, and Stop is always on screen. The screen is read on this phone. Nothing is sent anywhere.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

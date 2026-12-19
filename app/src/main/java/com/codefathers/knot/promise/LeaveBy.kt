@@ -98,7 +98,7 @@ object LeaveBy {
         )
         val text = "${k.title} at ${fmtTime(due.toLocalTime())}" + (k.place?.let { " · $it" } ?: "")
         val b = NotificationCompat.Builder(context, Reminders.CHANNEL)
-            .setSmallIcon(R.drawable.ic_knot)
+            .setSmallIcon(R.drawable.ic_stat_knot).setColor(0xFFC81E2C.toInt())
             .setColor(0xFFC81E2C.toInt())
             .setContentTitle("Time to leave")
             .setContentText(text)

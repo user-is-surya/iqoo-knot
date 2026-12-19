@@ -106,7 +106,7 @@ object Untie {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_knot)
+            .setSmallIcon(R.drawable.ic_stat_knot)
             .setColor(0xFF2E7D5B.toInt())
             .setContentTitle("Your ${Extractors.formatRupees(c.paise)} is back")
             .setContentText("Untied: ${k.title}")

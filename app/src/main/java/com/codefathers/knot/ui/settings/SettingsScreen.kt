@@ -1,5 +1,8 @@
 package com.codefathers.knot.ui.settings
 
+import com.codefathers.knot.ui.components.*
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -62,16 +65,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, onFeatureN
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onBack) { Text("Back") }
-                }
-                Text("Settings", style = MaterialTheme.typography.headlineLarge)
-                Text(
-                    "Helpers you can switch on or off. All of them run on this phone.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
-                )
+                KnotTopBar("Settings", onBack, sub = "Everything here runs on this phone.")
             }
             item {
                 val saved by remember { Features.nameFlow(context) }.collectAsState("")
@@ -86,34 +80,36 @@ fun SettingsScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, onFeatureN
                 )
             }
             item {
-                for (pair in listOf(listOf("Set up" to "setup", "Privacy" to "privacy"), listOf("Activity" to "activity", "Lab" to "lab"), listOf("Knot Fill" to "fill"))) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                        for ((label, route) in pair) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(16.dp),
-                                onClick = { onOpen(route) }, modifier = Modifier.weight(1f),
-                            ) { Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(vertical = 16.dp, horizontal = 14.dp)) }
-                        }
-                    }
+                RowGroup {
+                    KnotRow("Set up", "Digital assistant, side key, model and permissions", KnotIcons.Check, onClick = { onOpen("setup") })
+                    RowDivider()
+                    KnotRow("Privacy", "What stays on this phone, and the 0 bytes sent counter", KnotIcons.Shield, onClick = { onOpen("privacy") })
+                    RowDivider()
+                    KnotRow("Activity", "Everything Knot did, step by step", KnotIcons.Activity, onClick = { onOpen("activity") })
+                    RowDivider()
+                    KnotRow("Lab", "Speed, memory and battery, measured on this phone", KnotIcons.Lab, onClick = { onOpen("lab") })
+                    RowDivider()
+                    KnotRow("Knot Fill", "Your details for sign-up forms in any app", KnotIcons.Fill, onClick = { onOpen("fill") })
                 }
             }
             item { com.codefathers.knot.ui.elder.ElderSettingsCard() }
             item { com.codefathers.knot.ui.widget.WidgetPinRow() }
+            item { SectionTitle("Helpers") }
             item {
-                Text("Helpers", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
-            }
-            items(Feature.entries, key = { it.key }) { f ->
+              RowGroup {
+               Feature.entries.forEachIndexed { i, f ->
+                if (i > 0) RowDivider()
                 val enabled = f in on
-                Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(f.title, style = MaterialTheme.typography.titleMedium)
                             Text(f.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (f == Feature.PromiseSpotter && enabled) TextButton(onClick = { onOpen("spot") }) { Text("Pick apps") }
+                            if (f == Feature.PromiseSpotter && enabled) KnotButton("Pick apps", { onOpen("spot") }, kind = ButtonKind.Quiet)
                         }
                         Spacer(Modifier.width(12.dp))
-                        Switch(
+                        KnotSwitch(
                             checked = enabled,
+                            modifier = Modifier.semantics { contentDescription = f.title },
                             onCheckedChange = { want ->
                                 scope.launch { Features.set(context, f, want) }
                                 if (want && f == Feature.ScreenshotSweeper && !Sweeper.canRead(context)) {
@@ -128,10 +124,10 @@ fun SettingsScreen(onBack: () -> Unit, onOpen: (String) -> Unit = {}, onFeatureN
                                 if (want && f == Feature.PromiseSpotter) onOpen("spot")
                                 if (want) onFeatureNeedsSetup(f)
                             },
-                            colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.primary),
                         )
-                    }
                 }
+               }
+              }
             }
         }
     }

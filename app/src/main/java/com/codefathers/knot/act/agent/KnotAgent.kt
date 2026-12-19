@@ -492,6 +492,8 @@ object KnotAgent {
     }
 
     /** The floating card: what Knot is doing, with Stop and Take over. Drawn by the accessibility service, so no extra permission. */
+
+
     private class Overlay(private val svc: AccessibilityService, title: String, private val total: Int) {
         private val wm = svc.getSystemService(WindowManager::class.java)
         private fun dp(v: Int) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), svc.resources.displayMetrics).toInt()
@@ -499,29 +501,33 @@ object KnotAgent {
         var onStop: () -> Unit = {}
         var onTakeOver: () -> Unit = {}
 
-        private val stepText = TextView(svc).apply { setTextColor(Color.parseColor("#1A1A1A")); textSize = 15f }
-        private val counter = TextView(svc).apply { setTextColor(Color.parseColor("#6B6B6B")); textSize = 12f }
+        // ink card in brand type: it has to stand out on any app, white pages included
+        private val body = runCatching { androidx.core.content.res.ResourcesCompat.getFont(svc, com.codefathers.knot.R.font.instrument_sans) }.getOrNull() ?: Typeface.DEFAULT
+        private val bodyBold = if (android.os.Build.VERSION.SDK_INT >= 28) Typeface.create(body, 600, false) else Typeface.DEFAULT_BOLD
+        private val stepText = TextView(svc).apply { setTextColor(Color.parseColor(INK_TEXT)); textSize = 16f; typeface = bodyBold }
+        private val counter = TextView(svc).apply { setTextColor(Color.parseColor(INK_MUTED)); textSize = 12.5f; typeface = body }
         private val bar = ProgressBar(svc, null, android.R.attr.progressBarStyleHorizontal).apply {
             if (total > 0) { max = total; progress = 0 } else isIndeterminate = true
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#C81E2C"))
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#F2676E"))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#4A433B"))
         }
         private val stopBtn = button("Stop", filled = false) { onStop() }
         private val takeBtn = button("Take over", filled = true) { onTakeOver() }
         private val card = LinearLayout(svc).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(14), dp(18), dp(12))
-            background = GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(Color.WHITE); setStroke(dp(1), Color.parseColor("#E6E1DA")) }
-            elevation = dp(8).toFloat()
+            background = inkCard()
+            elevation = dp(10).toFloat()
             addView(TextView(svc).apply {
-                text = "Knot Agent · $title"; setTextColor(Color.parseColor("#C81E2C")); textSize = 12f; typeface = Typeface.DEFAULT_BOLD
+                text = "Knot Agent · $title"; setTextColor(Color.parseColor("#F2676E")); textSize = 12.5f; typeface = bodyBold
             })
             addView(stepText, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
             addView(bar, LinearLayout.LayoutParams(-1, dp(6)).apply { topMargin = dp(8) })
             addView(LinearLayout(svc).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 addView(counter, LinearLayout.LayoutParams(0, -2, 1f))
-                addView(stopBtn); addView(takeBtn, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
-            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+                addView(stopBtn); addView(takeBtn, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(12) })
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         }
         private var outline: View? = null
 
@@ -545,7 +551,9 @@ object KnotAgent {
         fun turn(say: String, target: Rect?, onCarry: () -> Unit, onStop: () -> Unit) {
             stepText.text = say
             counter.text = "Your turn · Knot waits and carries on after"
-            card.background = GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(Color.parseColor("#FFF6E3")); setStroke(dp(2), Color.parseColor("#F2A51A")) }
+            card.background = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(Color.parseColor("#FDEBC6")); setStroke(dp(2), Color.parseColor("#F2A51A")) }
+            stepText.setTextColor(Color.parseColor("#1C1814")); counter.setTextColor(Color.parseColor("#4F3200"))
+            stopBtn.setTextColor(Color.parseColor("#1C1814")); (stopBtn.background as? GradientDrawable)?.setStroke(dp(1), Color.parseColor("#8F5400"))
             takeBtn.text = "Carry on"
             takeBtn.setOnClickListener { onCarry() }
             stopBtn.setOnClickListener { onStop(); this@Overlay.onStop() }
@@ -553,7 +561,9 @@ object KnotAgent {
         }
 
         fun clearTurn() {
-            card.background = GradientDrawable().apply { cornerRadius = dp(22).toFloat(); setColor(Color.WHITE); setStroke(dp(1), Color.parseColor("#E6E1DA")) }
+            card.background = inkCard()
+            stepText.setTextColor(Color.parseColor(INK_TEXT)); counter.setTextColor(Color.parseColor(INK_MUTED))
+            stopBtn.setTextColor(Color.parseColor(INK_TEXT)); (stopBtn.background as? GradientDrawable)?.setStroke(dp(1), Color.parseColor("#6E655B"))
             takeBtn.text = "Take over"
             takeBtn.setOnClickListener { onTakeOver() }
             stopBtn.setOnClickListener { onStop() }
@@ -591,15 +601,21 @@ object KnotAgent {
             outline = null
         }
 
+        private fun inkCard() = GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(Color.parseColor("#1C1814")); setStroke(dp(1), Color.parseColor("#38322C")) }
+
+        // 48 dp tall with 12 dp between them, so Stop and Take over are never hit by accident
         private fun button(label: String, filled: Boolean, onClick: () -> Unit) = Button(svc, null, android.R.attr.borderlessButtonStyle).apply {
-            text = label; isAllCaps = false; textSize = 14f
-            setTextColor(if (filled) Color.WHITE else Color.parseColor("#C81E2C"))
-            minHeight = 0; minimumHeight = 0; setPadding(dp(14), dp(6), dp(14), dp(6))
+            text = label; isAllCaps = false; textSize = 15f; typeface = bodyBold
+            setTextColor(if (filled) Color.WHITE else Color.parseColor(INK_TEXT))
+            minHeight = dp(48); minimumHeight = dp(48); minWidth = dp(88); minimumWidth = dp(88); setPadding(dp(18), dp(8), dp(18), dp(8))
             background = GradientDrawable().apply {
-                cornerRadius = dp(18).toFloat()
-                if (filled) setColor(Color.parseColor("#C81E2C")) else { setColor(Color.TRANSPARENT); setStroke(dp(1), Color.parseColor("#C81E2C")) }
+                cornerRadius = dp(16).toFloat()
+                if (filled) setColor(Color.parseColor("#C42734")) else { setColor(Color.TRANSPARENT); setStroke(dp(1), Color.parseColor("#6E655B")) }
             }
             setOnClickListener { onClick() }
         }
     }
 }
+
+private const val INK_TEXT = "#F4EFE8"
+private const val INK_MUTED = "#B4ABA0"

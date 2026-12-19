@@ -196,7 +196,7 @@ object Countdown {
             .setProgressTrackerIcon(IconCompat.createWithResource(context, R.drawable.ic_knot))
         val who = k.counterparty?.let { " · $it" } ?: ""
         val b = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_knot)
+            .setSmallIcon(R.drawable.ic_stat_knot).setColor(0xFFC81E2C.toInt())
             .setColor(if (v.late) red else saffron)
             .setContentTitle(k.title)
             .setContentText(v.text + who)

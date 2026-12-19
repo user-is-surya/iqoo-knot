@@ -7,13 +7,14 @@
     android:paddingStart="16dp"
     android:paddingEnd="16dp"
     android:paddingTop="10dp"
-    android:paddingBottom="10dp">
+    android:paddingBottom="10dp"
+    android:minHeight="56dp">
 
     <ImageView
         android:layout_width="22dp"
         android:layout_height="22dp"
         android:src="@drawable/ic_knot"
-        android:tint="#C81E2C"
+        android:tint="@color/fill_accent"
         android:contentDescription="@null" />
 
     <LinearLayout
@@ -27,7 +28,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Fill with Knot"
-            android:textColor="#1A1A1A"
+            android:textColor="@color/fill_text"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -35,7 +36,7 @@
             android:id="@+id/fill_detail"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="#5C5C5C"
+            android:textColor="@color/fill_muted"
             android:textSize="13sp" />
     </LinearLayout>
 </LinearLayout>

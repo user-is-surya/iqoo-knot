@@ -18,7 +18,7 @@ class SayTileService : TileService() {
     override fun onStartListening() {
         qsTile?.apply {
             state = Tile.STATE_INACTIVE
-            subtitle = "by voice"
+            subtitle = "By voice"
             updateTile()
         }
     }

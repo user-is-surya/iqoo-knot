@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="knot_red">#C81E2C</color>
-    <color name="knot_paper">#F3F4F6</color>
+    <color name="knot_paper">#F7F4EF</color>
+    <color name="knot_night">#12100E</color>
 </resources>

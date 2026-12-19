@@ -1,0 +1,17 @@
+# Startup and the two hot paths: opening Knot (ledger) and the tie sheet over another app.
+HSPLcom/codefathers/knot/KnotApp;->**(**)**
+HSPLcom/codefathers/knot/MainActivity;->**(**)**
+HSPLcom/codefathers/knot/capture/ProcessTextActivity;->**(**)**
+HSPLcom/codefathers/knot/capture/RememberActivity;->**(**)**
+HSPLcom/codefathers/knot/capture/DoActivity;->**(**)**
+HSPLcom/codefathers/knot/capture/ShareActivity;->**(**)**
+HSPLcom/codefathers/knot/capture/AssistActivity;->**(**)**
+HSPLcom/codefathers/knot/ui/theme/**;->**(**)**
+HSPLcom/codefathers/knot/ui/components/**;->**(**)**
+HSPLcom/codefathers/knot/ui/ledger/**;->**(**)**
+HSPLcom/codefathers/knot/ui/sheet/**;->**(**)**
+HSPLcom/codefathers/knot/understand/tier0/**;->**(**)**
+HSPLcom/codefathers/knot/knots/**;->**(**)**
+Lcom/codefathers/knot/ui/**;
+Lcom/codefathers/knot/capture/*;
+Lcom/codefathers/knot/understand/tier0/**;

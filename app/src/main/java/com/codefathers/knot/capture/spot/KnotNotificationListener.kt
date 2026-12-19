@@ -131,7 +131,7 @@ class KnotNotificationListener : NotificationListenerService() {
             val pi = PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val line = listOfNotNull(title, due).joinToString(" · ")
             val note = Notification.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_knot)
+                .setSmallIcon(R.drawable.ic_stat_knot).setColor(0xFFC81E2C.toInt())
                 .setContentTitle("Knot noticed a promise" + (label?.let { " in $it" } ?: ""))
                 .setContentText(line)
                 .setStyle(Notification.BigTextStyle().bigText("$line\n\u201C${text.take(160)}\u201D"))

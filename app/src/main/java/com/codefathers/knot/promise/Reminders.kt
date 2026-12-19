@@ -115,7 +115,7 @@ object Reminders {
         val nm = context.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Due knots", NotificationManager.IMPORTANCE_HIGH).apply {
+                NotificationChannel(CHANNEL, "Due and late knots", NotificationManager.IMPORTANCE_HIGH).apply {
                     description = "When something you tied is due"
                 },
             )
@@ -150,7 +150,7 @@ object Reminders {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val n = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_knot)
+            .setSmallIcon(R.drawable.ic_stat_knot).setColor(0xFFC81E2C.toInt())
             .setContentTitle(k.title)
             .setContentText("$whenText$who")
             .setStyle(NotificationCompat.BigTextStyle().bigText("$whenText$who\n${k.dueExplanation ?: ""}".trim()))

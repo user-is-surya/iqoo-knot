@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Knot" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/knot_night</item>
+        <item name="android:windowSplashScreenBackground">@color/knot_red</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_icon_anim</item>
+        <item name="android:windowSplashScreenAnimationDuration">560</item>
+    </style>
+
+    <style name="Theme.Knot.Sheet" parent="Theme.Knot">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

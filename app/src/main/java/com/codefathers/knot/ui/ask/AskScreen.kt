@@ -1,5 +1,13 @@
 package com.codefathers.knot.ui.ask
 
+import com.codefathers.knot.ui.components.*
+import com.codefathers.knot.ui.theme.Radii
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import android.content.Intent
 import android.speech.RecognizerIntent
 import android.util.Log
@@ -122,52 +130,55 @@ fun AskScreen(onBack: () -> Unit, onOpenKnot: (Long) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                TextButton(onClick = onBack) { Text("Back") }
-                Text("Ask Knot", style = MaterialTheme.typography.headlineLarge)
-                Text("Answers come from your knots, on this phone. Works offline.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                KnotTopBar("Ask Knot", onBack, sub = "Answers come from your knots, on this phone. Works in airplane mode.")
             }
             item {
+                val speakNow = {
+                    runCatching {
+                        speak.launch(
+                            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                                .putExtra(RecognizerIntent.EXTRA_PROMPT, "Ask Knot"),
+                        )
+                    }
+                    Unit
+                }
                 OutlinedTextField(
                     value = q, onValueChange = { q = it },
-                    placeholder = { Text("rahul wifi password? / what's due this week?") },
+                    placeholder = { Text("rahul wifi password enna?") },
                     singleLine = true,
+                    shape = Radii.field,
+                    leadingIcon = { KnotIcon(KnotIcons.Ask, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp) },
+                    trailingIcon = {
+                        if (q.isBlank()) IconButton(onClick = speakNow) { KnotIcon(KnotIcons.Mic, "Ask by voice") }
+                        else IconButton(onClick = { ask(q) }) { KnotIcon(KnotIcons.Send, "Ask", tint = MaterialTheme.colorScheme.primary) }
+                    },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { ask(q) }),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                    AssistChip(onClick = { ask(q) }, label = { Text("Ask") })
-                    AssistChip(onClick = {
-                        runCatching {
-                            speak.launch(
-                                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                    .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Ask Knot"),
-                            )
-                        }
-                    }, label = { Text("Speak") })
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    for (s in listOf("What's due this week?", "How much do people owe me?", "What do I owe?")) {
-                        AssistChip(onClick = { q = s; ask(s) }, label = { Text(s, maxLines = 1) })
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
+                    for (s in listOf("What's due this week?", "How much do people owe me?", "What do I owe?", "gas booking eppo varum?")) {
+                        ActionChip(s, onClick = { q = s; ask(s) })
                     }
                 }
             }
-            if (busy) item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary) }
+            if (busy) item { LinearProgressIndicator(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.primary, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest) }
             answer?.let { a ->
                 item {
-                    Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(a.text, style = MaterialTheme.typography.titleMedium)
-                            if (a.sources.isNotEmpty()) Text(
-                                if (a.exact) "Straight from your knots" else "Worded by Gemma from the knots below",
-                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                    KnotCard(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                        Text(a.text, style = MaterialTheme.typography.titleLarge)
+                        if (a.sources.isNotEmpty()) Text(
+                            if (a.exact) "Straight from your knots" else "Worded on this phone from the knots below",
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
-                items(a.sources, key = { it.id }) { k -> SourceRow(k) { onOpenKnot(k.id) } }
+                if (a.sources.isNotEmpty()) item { SectionTitle("From") }
+                if (a.sources.isNotEmpty()) item {
+                    RowGroup { a.sources.forEachIndexed { i, k -> if (i > 0) RowDivider(); SourceRow(k) { onOpenKnot(k.id) } } }
+                }
             }
         }
     }
@@ -175,7 +186,7 @@ fun AskScreen(onBack: () -> Unit, onOpenKnot: (Long) -> Unit) {
 
 @Composable
 private fun SourceRow(k: Knot, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(k.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val sub = listOfNotNull(
@@ -185,6 +196,6 @@ private fun SourceRow(k: Knot, onClick: () -> Unit) {
             if (sub.isNotEmpty()) Text(sub.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(8.dp))
-        Text("Open", style = MaterialTheme.typography.labelLarge, color = KnotColors.Untied)
+        KnotIcon(KnotIcons.Chevron, "Open", tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp)
     }
 }
