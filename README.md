@@ -2,6 +2,8 @@
 
 Our Android app for the iQOO Builders Cup 2026 (Productivity track). Team The Codefathers: Surya B and Hashritha R H.
 
+Pitch deck: [deck/Knot-deck-round2.pdf](deck/Knot-deck-round2.pdf). Download the app: [v1.0 release](https://github.com/user-is-surya/iqoo-knot/releases/tag/v1.0).
+
 <p>
   <img src="assets/app/home.jpg" width="240" alt="Knot home on the M35">
   <img src="assets/app/tie-refund.jpg" width="240" alt="Tie sheet for a refund SMS">
@@ -163,4 +165,4 @@ The Codefathers
 - Surya B, team lead
 - Hashritha R H
 
-Round 1 deck: [deck/Knot-deck.pdf](deck/Knot-deck.pdf)
+Round 2 deck: [deck/Knot-deck-round2.pdf](deck/Knot-deck-round2.pdf). Round 1 deck: [deck/Knot-deck.pdf](deck/Knot-deck.pdf)
