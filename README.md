@@ -52,8 +52,9 @@ Nothing in the Demo kit leaves the phone, and "Start fresh" only removes the sam
 The [v1.0 release page](https://github.com/user-is-surya/iqoo-knot/releases/tag/v1.0) has the full guide: install steps, what each Setup step unlocks, how to test every feature, and fixes for the problems you're most likely to run into. The short version:
 
 1. Download the v1.0 APK from [Releases](https://github.com/user-is-surya/iqoo-knot/releases) (arm64, about 87 MB). Almost every Android phone from the last few years is arm64.
-2. Open it. Android asks you to allow installs from your browser or file manager once.
-3. Open Knot. The Setup screen walks you through the rest. Every step is optional and you can come back to it from Settings > Set up.
+2. Pause Play Protect for a minute. On a lot of phones in India it blocks Knot with "App blocked to protect your device", and that's expected. It blocks any app from outside the Play Store that asks for SMS, notification or accessibility access, because scam apps use those. Knot uses them to untie a refund when the credit SMS arrives, to spot promises in apps you pick, and to read the screen when you ask. All of it stays on the phone. Play Store > your profile picture > Play Protect > gear (top right) > turn off "Scan apps with Play Protect" and "Improve harmful app detection". Turn both back on after installing. (Or `adb install` it from a PC.)
+3. Open the APK. Android asks you to allow installs from your browser or file manager once.
+4. Open Knot. The Setup screen walks you through the rest. Every step is optional and you can come back to it from Settings > Set up.
    - Download Gemma: about 2.4 GB, once, on Wi-Fi. It resumes if the connection drops and checks the file's SHA-256. On our M35 it took about 2 minutes. Until it's done, Knot still works with its rules.
    - Text menu: Remember and Do show up when you select text in Chrome, Gmail and Google Messages.
    - Hold to Knot on Samsung: Settings > Apps > Default apps > Digital assistant app > Knot, then set side key long-press to the digital assistant. Also turn on "Knot screen reading" in Accessibility, because One UI 9 doesn't pass screen text to third-party assistants.
