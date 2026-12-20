@@ -2,10 +2,11 @@
 
 Our Android app for the iQOO Builders Cup 2026 (Productivity track). Team The Codefathers: Surya B and Hashritha R H.
 
-Pitch deck: [deck/Knot-deck-round2.pdf](deck/Knot-deck-round2.pdf). Download the app: [v1.0 release](https://github.com/user-is-surya/iqoo-knot/releases/tag/v1.0).
+Pitch deck: [deck/Knot-deck-round2.pdf](deck/Knot-deck-round2.pdf). Download the app: [v1.1 release](https://github.com/user-is-surya/iqoo-knot/releases/latest).
 
 <p>
   <img src="assets/app/home.jpg" width="240" alt="Knot home on the M35">
+  <img src="assets/app/setup.jpg" width="240" alt="Guided setup, one step at a time">
   <img src="assets/app/tie-refund.jpg" width="240" alt="Tie sheet for a refund SMS">
   <img src="assets/app/late-refund.jpg" width="240" alt="A late refund with a follow-up ready">
 </p>
@@ -35,13 +36,13 @@ Phones are already moving this way. vivo's Little V Memory 2.0 in OriginOS saves
 
 ## Try it in two minutes
 
-Install the APK (steps below), open Knot, then go to **Settings > Demo kit**. Tap "Start fresh" and work down the list. Each button runs the real app on a sample message:
+Install the APK (steps below), open Knot, then go to **Settings > Demo kit and Lab > Demo kit** (or tap "Try a sample" on the empty home screen). Tap "Start fresh" and work down the list. Each button runs the real app on a sample message:
 
 1. A refund SMS becomes a knot with its due date worked out. "Make it late" pushes it past due so the follow-up shows, and "A credit arrives" hands a sample bank SMS to the matcher, which unties it.
 2. Lines to paste into a WhatsApp group, for trying Hold to Knot on a real chat.
 3. A bill, an event and a Wi-Fi password, each with its one-tap action.
 4. Ask Knot (try it in airplane mode) and a Tanglish message with its English version.
-5. A scam message, the Demo Shop for Knot Fill and Knot Agent (a small pretend shop app, `Knot-Demo-Shop-1.0.apk` on the release page), and Get in, get out.
+5. A scam message, the Demo Shop for Knot Fill and Knot Agent (a small pretend shop app, `Knot-Demo-Shop.apk` on the release page), and Get in, get out.
 
 Nothing in the Demo kit leaves the phone, and "Start fresh" only removes the sample knots.
 
@@ -49,24 +50,24 @@ Nothing in the Demo kit leaves the phone, and "Start fresh" only removes the sam
 
 ## Getting it on your phone
 
-The [v1.0 release page](https://github.com/user-is-surya/iqoo-knot/releases/tag/v1.0) has the full guide: install steps, what each Setup step unlocks, how to test every feature, and fixes for the problems you're most likely to run into. The short version:
+The [v1.1 release page](https://github.com/user-is-surya/iqoo-knot/releases/latest) has the full guide: install steps, what each Setup step unlocks, how to test every feature, and fixes for the problems you're most likely to run into. The short version:
 
-1. Download the v1.0 APK from [Releases](https://github.com/user-is-surya/iqoo-knot/releases) (arm64, about 87 MB). Almost every Android phone from the last few years is arm64.
+1. Download `Knot-1.1.0.apk` from [Releases](https://github.com/user-is-surya/iqoo-knot/releases/latest) (arm64, about 87 MB). Almost every Android phone from the last few years is arm64.
 2. Pause Play Protect for a minute. On a lot of phones in India it blocks Knot with "App blocked to protect your device", and that's expected. It blocks any app from outside the Play Store that asks for SMS, notification or accessibility access, because scam apps use those. Knot uses them to untie a refund when the credit SMS arrives, to spot promises in apps you pick, and to read the screen when you ask. All of it stays on the phone. Play Store > your profile picture > Play Protect > gear (top right) > turn off "Scan apps with Play Protect" and "Improve harmful app detection". Turn both back on after installing. (Or `adb install` it from a PC.)
 3. Open the APK. Android asks you to allow installs from your browser or file manager once.
-4. Open Knot. The Setup screen walks you through the rest. Every step is optional and you can come back to it from Settings > Set up.
-   - Download Gemma: about 2.4 GB, once, on Wi-Fi. It resumes if the connection drops and checks the file's SHA-256. On our M35 it took about 2 minutes. Until it's done, Knot still works with its rules.
-   - Text menu: Remember and Do show up when you select text in Chrome, Gmail and Google Messages.
-   - Hold to Knot on Samsung: Settings > Apps > Default apps > Digital assistant app > Knot, then set side key long-press to the digital assistant. Also turn on "Knot screen reading" in Accessibility, because One UI 9 doesn't pass screen text to third-party assistants.
-   - On vivo and iQOO, add the "Knot this screen" tile to Quick Settings. It does the same job as the side key.
-   - Allow notifications and exact alarms so reminders arrive on time.
+4. Open Knot. Setup goes one step at a time (5 steps). Tap **Turn on**, flip the switch on the page Knot opens, come back, and the step ticks itself off. Every step can be skipped and you can come back to it from Settings > Set up.
+   - Reminders on time: notifications and alarms.
+   - Let Knot read the screen: Knot screen reading in Accessibility. One UI 9 doesn't pass screen text to third-party assistants, so Hold to Knot needs this. If it says "Restricted setting", tap "Greyed out?" on the step.
+   - Hold the side key for Knot (Samsung): pick Knot as the digital assistant and set the side key's press and hold to it. On vivo, iQOO and others, add the Knot tile to Quick Settings instead.
+   - Untie when money comes back: SMS, optional.
+   - Knot's on-phone AI: about 2.6 GB, once. Knot asks first (Wi-Fi, mobile data or later). It resumes if the connection drops and checks every file. Until it's done, Knot still works with its rules.
 
 You need Android 10 or newer. We built and tested it on a Samsung Galaxy M35 (6 GB RAM, Android 17).
 
 ## Ways to give Knot something
 
 - Select text and tap Remember or Do.
-- Hold to Knot: long-press the side key on any screen, like a WhatsApp group. Knot reads the chat, knows who said what, and lists the knots it found. It can even vote in a WhatsApp poll for you.
+- Hold to Knot: long-press the side key on any screen, like a WhatsApp group. Knot reads the whole chat, knows who said what, and lists only the real things in it (a deadline, a venue change, money owed). If there's nothing worth saving, it says so. It can even vote in a WhatsApp poll for you.
 - Share text, photos, screenshots, PDFs or voice notes to it.
 - Point the camera at a bill or a poster, or scan a Wi-Fi or UPI QR code.
 - Say it to Knot, a tile that works from the lock screen: "I owe Arjun 300 by Sunday."
@@ -80,7 +81,7 @@ Some things take more than one step. The Trip kit adds the calendar entry, pins 
 
 Then it follows up. You get reminders and a live countdown in the notification bar. If someone is late, there's a polite follow-up draft. On day 3 the draft gets firmer, and on day 7 a National Consumer Helpline complaint is ready to go. Knot only writes the drafts. You decide what gets sent.
 
-Ask Knot works in airplane mode: "rahul wifi password?", "what's due this week?", "paisa kab wapas aayega?". Every answer shows the card it came from.
+Ask Knot works in airplane mode. Ask in your own words ("what's due this week?", "who owes me money?"), in English or your own language. The suggestions come from your own knots, and every answer shows the card it came from.
 
 **Get in, get out** is for the apps you only want to use once. Pick a persona (personal, college, work) and Knot fills in the boring parts of signing up, logging in, or finding the cancel page. You type the password or OTP and press the last button yourself. If you start a free trial, it becomes a knot that warns you two days before it turns paid.
 
@@ -141,7 +142,7 @@ The full tables are in [eval/results/summary.txt](eval/results/summary.txt).
 - Gemma E4B doesn't fit the M35's GPU. Knot notices and falls back to E2B in about half a second.
 - EmbeddingGemma for Ask Knot loads in 2.2 s and takes about 0.15 s per question.
 
-**Tests.** 322 unit tests (rules, dates, grounding, scam guard, untie matching, prompt injection), 6 tests that run on the phone for the five demo flows, and 10,000 random taps from the monkey tool with Wi-Fi and data off. No crashes. We also ran all five demo flows through the Demo kit twice in a row on the release build, and every check passed both times.
+**Tests.** 397 unit tests (rules, dates, grounding, scam guard, untie matching, prompt injection), 6 tests that run on the phone for the five demo flows, and 10,000 random taps from the monkey tool with Wi-Fi and data off. No crashes. We also ran all five demo flows through the Demo kit twice in a row on the release build, and every check passed both times.
 
 ## What doesn't work yet
 
