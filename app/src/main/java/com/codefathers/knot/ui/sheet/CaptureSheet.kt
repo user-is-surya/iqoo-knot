@@ -567,7 +567,7 @@ private fun FoundCard(d: Draft, updatesTitle: String?, poll: PollInfo?, onTie: (
             }
         }
         Text(d.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
-        val facts = listOfNotNull(d.counterparty, d.place)
+        val facts = listOfNotNull(d.counterparty, d.place).distinctBy { it.trim().lowercase() }
         if (d.amountPaise != null || facts.isNotEmpty()) {
             Row(verticalAlignment = Alignment.Bottom) {
                 d.amountPaise?.let { Text(rupees(it), style = AmountStyle.copy(fontSize = 24.sp, lineHeight = 30.sp)); Spacer(Modifier.width(10.dp)) }

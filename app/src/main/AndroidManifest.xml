@@ -371,5 +371,11 @@
                 <action android:name="android.app.appfunctions.AppFunctionService" />
             </intent-filter>
         </service>
+
+        <!-- ML Kit ships a usage logger that uploads to Google. Without its backend the logs are dropped,
+             so Knot sends nothing after the model download. -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
     </application>
 </manifest>

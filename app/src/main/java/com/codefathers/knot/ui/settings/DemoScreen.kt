@@ -56,6 +56,11 @@ object DemoSamples {
         "Arjun: venue also changed, it's Seminar Hall 2 now",
         "You: ok I'll bring the printouts",
     )
+
+    /** Pieces of text that only knots made from these samples carry. */
+    fun marks(): List<String> =
+        listOf(REFUND, CREDIT, BILL, EVENT, WIFI, TANGLISH, SCAM).map { it.take(40) } +
+            GROUP.map { it.substringAfter(": ").take(30) }
 }
 
 @Composable
@@ -87,6 +92,21 @@ fun DemoScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
                     "Demo kit", onBack,
                     sub = "Each button runs the real thing on a sample message, on this phone. Use it to film or to try Knot without your own messages.",
                 )
+            }
+            item {
+                RowGroup {
+                    KnotRow("Start fresh", "Removes only the knots made from these samples, so a take starts clean", KnotIcons.Trash, onClick = {
+                        scope.launch {
+                            val n = withContext(Dispatchers.IO) {
+                                val repo = KnotApp.instance.repository
+                                val marks = DemoSamples.marks()
+                                repo.askable(5_000).filter { k -> marks.any { k.sourceText.contains(it, ignoreCase = true) } }
+                                    .onEach { repo.delete(it.id) }.size
+                            }
+                            toast(if (n == 0) "Nothing from the Demo kit to remove" else "Removed $n sample ${if (n == 1) "knot" else "knots"}")
+                        }
+                    })
+                }
             }
             item {
                 SectionTitle("1. A refund comes back")
