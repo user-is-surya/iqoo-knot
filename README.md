@@ -2,6 +2,8 @@
 
 Our Android app for the iQOO Builders Cup 2026 (Productivity track). Team The Codefathers: Surya B and Hashritha R H.
 
+Watch first: our 3 minute demo video and our team video are in [this Drive folder](https://drive.google.com/drive/folders/1hxmEoCswP3jXZLTc6zgZt4j8-l94t52b) (`knot-demo.mp4` and `Knot Codefather team video.mp4`, along with the pitch deck).
+
 Pitch deck: [deck/Knot-deck-round2.pdf](deck/Knot-deck-round2.pdf). Download the app: [v1.1 release](https://github.com/user-is-surya/iqoo-knot/releases/latest).
 
 <p>
@@ -152,6 +154,7 @@ We'd rather say it here than have you find out.
 - We haven't tested on an iQOO 16 yet (it launches in India in January). The NPU path is built but untested.
 - FunctionGemma, a small 270M model for routing, is in the code but switched off. Untrained, it picked the right card only 6 to 20 times out of 73 in our PC test, so the rules do the routing for now (9 of the 10 action checks in our eval come out right). Fine-tuning it is next.
 - Gemma takes 4 to 8 s per message on the M35, so the card from the rules shows first and Gemma's version replaces it. It should be much faster on a phone like the iQOO 16, but we haven't measured that.
+- Untie from SMS checks that the message reads as a credit (not a debit or an OTP), that the amount matches an open knot to the rupee, and that it came after you tied it. It doesn't check yet that the sender is really a bank, so a made-up SMS with the right amount would untie it (that's how we demo it, from our second phone). Next: bank sender IDs only, the scam check first, matching the UPI reference, and asking you before untying when something looks off. "Not this one" on the notification puts the knot back.
 - We couldn't measure battery use properly, because the phone was plugged in for every test.
 - Tamil read-aloud (elder mode) gave an error on our M35. Our guess is the Tamil voice wasn't installed in the phone's text-to-speech settings, but we haven't checked yet.
 - Say it to Knot opens over the lock screen and handles silence, but we haven't tried it with a real person talking yet.
@@ -168,3 +171,5 @@ The Codefathers
 - Hashritha R H
 
 Round 2 deck: [deck/Knot-deck-round2.pdf](deck/Knot-deck-round2.pdf). Round 1 deck: [deck/Knot-deck.pdf](deck/Knot-deck.pdf)
+
+Demo video, team video and deck: [Drive folder](https://drive.google.com/drive/folders/1hxmEoCswP3jXZLTc6zgZt4j8-l94t52b)
