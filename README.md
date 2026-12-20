@@ -39,13 +39,15 @@ Install the APK (steps below), open Knot, then go to **Settings > Demo kit**. Ta
 2. Lines to paste into a WhatsApp group, for trying Hold to Knot on a real chat.
 3. A bill, an event and a Wi-Fi password, each with its one-tap action.
 4. Ask Knot (try it in airplane mode) and a Tanglish message with its English version.
-5. A scam message, the Demo Shop for Knot Fill, and Get in, get out.
+5. A scam message, the Demo Shop for Knot Fill and Knot Agent (a small pretend shop app, `Knot-Demo-Shop-1.0.apk` on the release page), and Get in, get out.
 
 Nothing in the Demo kit leaves the phone, and "Start fresh" only removes the sample knots.
 
 <img src="assets/app/demo-kit.jpg" width="240" alt="Demo kit">
 
 ## Getting it on your phone
+
+The [v1.0 release page](https://github.com/user-is-surya/iqoo-knot/releases/tag/v1.0) has the full guide: install steps, what each Setup step unlocks, how to test every feature, and fixes for the problems you're most likely to run into. The short version:
 
 1. Download the v1.0 APK from [Releases](https://github.com/user-is-surya/iqoo-knot/releases) (arm64, about 87 MB). Almost every Android phone from the last few years is arm64.
 2. Open it. Android asks you to allow installs from your browser or file manager once.
