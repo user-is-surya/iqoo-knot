@@ -164,6 +164,10 @@ class HardeningTest {
         val done = Transcript.ofText("Your Rs 1,249 refund for QuickBite order OD4312987765 has been credited to your account.", sent, "Messages", null)
         val b = Reading.draft(done, ModelKnot(1, "refund", "owed_to_you", "Refund for order OD4312987765", "QuickBite", null, null, null, null), emptyList(), "test", 1)!!
         assertEquals(CardType.Reference, b.type)
+        // Wi-Fi with a password stays Wi-Fi whatever the model says (seen on the M35: "Travel")
+        val wifi = Transcript.ofText("Rahul's wifi: Rahul_Home password mango@1234", sent, "Knot", null)
+        val w = Reading.draft(wifi, ModelKnot(1, "travel", "none", "Rahul's wifi connection", "Rahul", null, null, null, null), emptyList(), "test", 1)!!
+        assertEquals(CardType.Wifi, w.type)
         // a shop's refund still is one
         val shop = Transcript.ofText("Your refund of Rs.1,249 for order OD4312987765 will be credited in 5-7 working days. - QuickBite", sent, "Messages", null)
         val c = Reading.draft(shop, ModelKnot(1, "refund", "owed_to_you", "Refund for order OD4312987765", "QuickBite", "5-7 working days", null, null, null), emptyList(), "test", 1)!!

@@ -135,6 +135,8 @@ object Reading {
             CardType.Iou -> aboutMoney && (type in generic || type == CardType.Bill)
             CardType.Delivery, CardType.Callback -> type in generic || type == CardType.Event
             CardType.Bill, CardType.Renewal -> type in generic
+            // a Wi-Fi name with a password is unmistakable (the model has filed it as Travel)
+            CardType.Wifi -> quick.entities.any { it.kind == Entity.Kind.WifiPassword }
             else -> false
         }
         if (rulesKnowBetter) { type = cue.type; dir = cue.direction }
