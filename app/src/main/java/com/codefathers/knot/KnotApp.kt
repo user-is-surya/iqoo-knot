@@ -6,7 +6,6 @@ import com.codefathers.knot.knots.KnotRepository
 import com.codefathers.knot.settings.FeatureHooks
 import com.codefathers.knot.settings.Features
 import com.codefathers.knot.understand.llm.Gemma
-import com.codefathers.knot.understand.llm.ModelDownload
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,8 +32,9 @@ class KnotApp : Application() {
         Features.start(this)
         appScope.launch { runCatching { com.codefathers.knot.capture.ShareTargets.publish(this@KnotApp) } }
         appScope.launch { FeatureHooks.restore(this@KnotApp) }
-        // a fresh phone fetches Gemma by itself (waits for Wi-Fi)
-        appScope.launch { runCatching { ModelDownload.start(this@KnotApp) } }
+        // the 2.6 GB model is asked for once (setup or the model card); after a yes it resumes by itself.
+        // Once it's all here, half-downloaded leftovers are deleted.
+        appScope.launch { runCatching { com.codefathers.knot.ui.onboarding.ModelConsent.onAppStart(this@KnotApp) } }
     }
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

@@ -167,24 +167,43 @@ fun DemoScreen(onBack: () -> Unit, onOpen: (String) -> Unit) {
             item {
                 SectionTitle("4. Offline and in your language")
                 RowGroup {
-                    KnotRow("Save Rahul's Wi-Fi", "Then turn on airplane mode and ask \"rahul wifi password enna?\"", KnotIcons.Lock, onClick = { sheet(DemoSamples.WIFI) })
+                    KnotRow("Save Rahul's Wi-Fi", "Then turn on airplane mode and ask \"What's Rahul's Wi-Fi password?\"", KnotIcons.Lock, onClick = { sheet(DemoSamples.WIFI) })
                     RowDivider()
                     KnotRow("Ask Knot", "Answers from your knots, with the source", KnotIcons.Ask, onClick = { onOpen("ask") })
                     RowDivider()
-                    KnotRow("Tanglish message", "\"tmrw 10am ku lab submission iruku\", with Show English version", KnotIcons.Text, onClick = { sheet(DemoSamples.TANGLISH) })
+                    KnotRow("A message in Tanglish", "Tamil typed in English letters. Knot reads it and shows an English version", KnotIcons.Text, onClick = { sheet(DemoSamples.TANGLISH) })
                 }
             }
             item {
                 SectionTitle("5. Safe by default")
+                Text(
+                    "The Knot Fill screen records as a black screen once it holds your details. That's on purpose, so your phone and address never end up in a video.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
                 RowGroup {
                     KnotRow("A scam message", "KYC expired, click here: warned, never saved", KnotIcons.Warning, onClick = { sheet(DemoSamples.SCAM) })
                     RowDivider()
-                    KnotRow("Demo Shop", "Knot Fill on a sign-up form, and Knot Agent stopping before Submit", KnotIcons.Fill, onClick = {
-                        val i = context.packageManager.getLaunchIntentForPackage("com.codefathers.knotdemo")
+                    KnotRow("Demo Shop", "Our test shop app: Knot Fill on a sign-up form, and a refund request that stops before Submit", KnotIcons.Fill, onClick = {
+                        val i = context.packageManager.getLaunchIntentForPackage(com.codefathers.knot.act.agent.Scripts.SHOP)
                         if (i != null) context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) else toast("Install the Demo Shop APK first")
                     })
                     RowDivider()
-                    KnotRow("Get in, get out", "Sign up with a persona; you type the password", KnotIcons.Person, onClick = { onOpen("pilot") })
+                    KnotRow("Watch Knot fill a sign-up", "Knot fills Demo Shop's form step by step, with Stop on screen. You do the password and Create account", KnotIcons.Person, onClick = {
+                        val installed = context.packageManager.getLaunchIntentForPackage(com.codefathers.knot.act.agent.Scripts.SHOP) != null
+                        val profile = com.codefathers.knot.act.fill.ProfileStore.loadAll(context).firstOrNull { !it.isEmpty }
+                        when {
+                            !installed -> toast("Install the Demo Shop APK first")
+                            profile == null -> { toast("Fill your details in Knot Fill first"); onOpen("fill") }
+                            else -> com.codefathers.knot.act.agent.KnotAgent.pilot(
+                                context, com.codefathers.knot.act.agent.Goal.SignUp, "Demo Shop", profile,
+                                pkg = null, url = null,
+                                component = com.codefathers.knot.act.agent.Scripts.SHOP to "${com.codefathers.knot.act.agent.Scripts.SHOP}.SignUpActivity",
+                            )
+                        }
+                    })
+                    RowDivider()
+                    KnotRow("Sign up, log in or cancel", "Any app: Knot fills your details, you type the password", KnotIcons.Person, onClick = { onOpen("pilot") })
                 }
             }
         }

@@ -40,6 +40,14 @@ class MeaningTest {
         assertEquals(listOf(6L), Meaning.nearest(q, sharp).map { it.first })
     }
 
+    @Test fun aLoneCardNeedsAClearMatch() {
+        // one refund saved, "gas booking?" asked: about 0.6 alike, which is not an answer
+        val q = floatArrayOf(1f, 0f)
+        fun at(c: Float) = floatArrayOf(c, kotlin.math.sqrt(1 - c * c))
+        assertTrue(Meaning.nearest(q, mapOf(1L to at(0.62f))).isEmpty())
+        assertEquals(listOf(1L), Meaning.nearest(q, mapOf(1L to at(0.82f))).map { it.first })
+    }
+
     @Test fun mergePutsAgreementFirst() {
         assertEquals(listOf(5L, 7L, 9L, 2L), Meaning.merge(listOf(7L, 5L, 9L), listOf(2L, 5L)))
     }

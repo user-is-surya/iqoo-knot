@@ -120,7 +120,9 @@ object Actions {
     fun all(a: ActionInput): List<KnotAction> = buildList {
         val zone = ZoneId.systemDefault()
 
-        if (a.due != null && a.type !in NO_CALENDAR) {
+        // an event that already happened ("This was on Sat 19 Dec") gets no calendar entry
+        val over = a.due != null && !a.type.promise && a.due.toLocalDate().isBefore(java.time.LocalDate.now())
+        if (a.due != null && a.type !in NO_CALENDAR && !over) {
             val start = a.due.atZone(zone).toInstant().toEpochMilli()
             add(
                 KnotAction(
@@ -163,7 +165,8 @@ object Actions {
         a.ref(Entity.Kind.WifiName)?.let { ssid -> add(wifi(ssid, a.ref(Entity.Kind.WifiPassword))) }
 
         // Knot Agent: a refund that's owed to you can be chased in the shop's own help form
-        a.ref(Entity.Kind.OrderId)?.takeIf { a.type == CardType.Refund && a.direction == Direction.OwedToYou }?.let { order ->
+        // (only on refunds from our Demo Shop or the Demo kit: on a real Flipkart refund it would open a test app)
+        a.ref(Entity.Kind.OrderId)?.takeIf { a.type == CardType.Refund && a.direction == Direction.OwedToYou && isDemo(a) }?.let { order ->
             add(refundAgent(a, order))
         }
 
@@ -248,6 +251,12 @@ object Actions {
         i.action == Intent.ACTION_SEND || ctx.packageManager.queryIntentActivities(i, 0).isNotEmpty()
 
     private val DAY = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM uuuu", java.util.Locale.ENGLISH)
+
+    /** A knot from Knot's own Demo Shop, or one of the Demo kit's sample messages. */
+    fun isDemo(a: ActionInput): Boolean =
+        a.sourcePackage?.startsWith("com.codefathers.knotdemo") == true ||
+            runCatching { com.codefathers.knot.ui.settings.DemoSamples.marks() }.getOrDefault(emptyList())
+                .any { m -> m.isNotBlank() && a.text.contains(m) }
 
     fun refundAgent(a: ActionInput, order: String): KnotAction {
         val initiated = java.time.Instant.ofEpochMilli(a.savedAt ?: System.currentTimeMillis()).atZone(ZoneId.systemDefault()).toLocalDate()

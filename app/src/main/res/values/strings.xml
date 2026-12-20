@@ -4,10 +4,9 @@
     <string name="action_remember">Remember</string>
     <string name="action_do">Do</string>
     <string name="reader_label">Knot screen reading</string>
-    <string name="reader_summary">Reads the app on screen only when you hold the side key.</string>
-    <string name="reader_description">When you hold the side key, Knot reads the text of the app you are looking at so it can find dates, amounts and promises. It reads nothing at any other time, never reads password fields, and nothing leaves your phone.</string>
+    <string name="reader_summary">Reads the screen only when you ask: the side key, the Knot tile, or a sign-up you start in Knot.</string>
+    <string name="reader_description">When you hold the side key or tap the Knot tile, Knot reads the text of the app you are looking at so it can find dates, amounts and promises. When you ask Knot to sign you up, log in or cancel, it reads and fills that app\'s form and stops before the last button. It reads nothing at any other time, never reads password boxes, and nothing leaves your phone.</string>
     <string name="shortcut_say">Say it to Knot</string>
     <string name="widget_label">Knot · Today</string>
     <string name="widget_description">What\'s late and what\'s due today. Tap one to open it.</string>
-    <string name="place_summary">A quiet note when you open the app one of your knots is about.</string>
 </resources>

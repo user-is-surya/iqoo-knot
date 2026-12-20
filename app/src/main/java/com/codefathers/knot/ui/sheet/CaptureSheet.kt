@@ -173,7 +173,13 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
     fun split(list: List<Draft>) = (if (Features.isOn(Feature.SplitIt)) list.flatMap { Split.expand(it) ?: listOf(it) } else list)
         .filter { it.sourceIndex !in scamLines }
     var drafts by remember { mutableStateOf(split(Reading.fallback(transcript))) }
+    // "Save as a note" when nothing on screen is worth a knot (null if it holds an OTP or Aadhaar)
+    val note = remember { Reading.asNote(transcript, capture.sourcePackage) }
     var status by remember { mutableStateOf<ReadStatus>(if (Gemma.available(context)) ReadStatus.Rules else ReadStatus.NoModel) }
+    // once the model is in memory the wait is the read itself
+    LaunchedEffect(status is ReadStatus.Loading) {
+        while (status is ReadStatus.Loading) { if (Gemma.isWarm) { status = ReadStatus.Reading; break }; delay(300) }
+    }
     var catchUp by remember { mutableStateOf<List<CatchUpLine>>(emptyList()) }
     var openTitles by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
     var editing by remember { mutableStateOf<Draft?>(null) }
@@ -184,10 +190,14 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
     // the router lets go of its memory when the sheet closes
     DisposableEffect(Unit) { onDispose { if (routerUsed) FunctionGemmaRouter.releaseNow() } }
     var attempt by remember { mutableIntStateOf(0) }
+    // the time the user waits, from the tap to the answer (model start included), not just the read
+    var readStartedAt by remember { mutableStateOf(android.os.SystemClock.elapsedRealtime()) }
     var modelInput by remember { mutableStateOf<Pair<List<Pair<Long, String>>, List<OpenKnot>>?>(null) }
     // the on-phone model reads it all; on "Try again" only this part runs again, the rules' cards stay
     suspend fun readWithModel(openForModel: List<Pair<Long, String>>, open: List<OpenKnot>) {
-        status = ReadStatus.Reading
+        // a warm-up from the side key or menu tap may still be loading: say so instead of "reading"
+        status = if (Gemma.isWarm) ReadStatus.Reading else ReadStatus.Loading(Gemma.currentLabel())
+        if (attempt > 0) readStartedAt = android.os.SystemClock.elapsedRealtime()
         var first = true
         Gemma.read(context, transcript.render(openForModel, Gemma.inputBudget(context))).collect { e ->
             when (e) {
@@ -199,9 +209,12 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
                     first = false
                 }
                 is ReadEvent.Done -> {
-                    status = ReadStatus.Done(e.model, ((e.loadMs ?: 0) + e.totalMs) / 1000.0, e.count)
-                    // Gemma looked and found nothing: say so instead of showing the rules' guesses
-                    if (e.count == 0 && transcript.isChat) drafts = emptyList()
+                    status = ReadStatus.Done(e.model, (android.os.SystemClock.elapsedRealtime() - readStartedAt) / 1000.0, e.count)
+                    // Gemma read the whole chat and kept nothing (or nothing it said held up against the text):
+                    // say so instead of showing the rules' guesses
+                    if (transcript.isChat && (e.count == 0 || first)) drafts = emptyList()
+                    // a message with a full date and time that Gemma left out still gets its card
+                    if (transcript.isChat) drafts = drafts + split(Reading.missed(transcript, drafts, open))
                     if (transcript.catchUp) catchUp = (CatchUp.checked(transcript, e.digest) + catchUp).distinctBy { it.line to it.say }
                     Log.i(TAG, "shown=${drafts.size} merged=${drafts.sumOf { it.mentions - 1 }} already=${drafts.count { it.alreadyTied }} updates=${drafts.count { it.updatesKnotId != null }}")
                 }
@@ -290,7 +303,9 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
                 .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            val from = listOfNotNull(transcript.chatTitle, capture.sourceLabel).distinct().joinToString(" · ").ifEmpty { null }
+            // "From Knot" or "From Shell" says nothing: only a real app, or the chat's name
+            val app = com.codefathers.knot.understand.Understand.realSource(capture.sourcePackage, capture.sourceLabel)
+            val from = listOfNotNull(transcript.chatTitle, app).distinct().joinToString(" · ").ifEmpty { null }
             val edit = editing
             when {
                 capture.text.isBlank() -> NothingCame(capture.mode == CaptureMode.Screen, capture, onClose)
@@ -303,10 +318,12 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
                     drafts = drafts.filter { it !in tied },
                     tiedCount = tied.size,
                     status = status,
-                    heading = when (capture.mode) {
-                        CaptureMode.Screen -> "On this screen"
-                        CaptureMode.Do -> "Do something with this"
-                        CaptureMode.Remember -> "Tie a knot"
+                    heading = when {
+                        // a scam and nothing else: not a knot to tie
+                        scams.isNotEmpty() && drafts.none { it !in tied } -> "Careful"
+                        capture.mode == CaptureMode.Screen -> "On this screen"
+                        capture.mode == CaptureMode.Do -> "Do something with this"
+                        else -> "Tie a knot"
                     },
                     from = from,
                     transcript = transcript,
@@ -318,6 +335,7 @@ fun CaptureSheet(capture: Capture, onClose: () -> Unit) {
                     onOpen = { editing = it },
                     onRetry = { attempt++ },
                     onClose = onClose,
+                    onSaveNote = note?.let { n -> { tie(n) } },
                 )
             }
         }
@@ -334,7 +352,10 @@ private fun buildTranscript(capture: Capture, now: LocalDateTime): Transcript {
         screen != null && screen.pieces.isNotEmpty() ->
             ChatLayout.transcript(screen.pieces, screen.width, screen.height, now, capture.sourceLabel)
         capture.mode == CaptureMode.Screen ->
-            Transcript(capture.text.lines().map { it.trim() }.filter { it.length > 3 }.map { ChatLine(it) }, now, capture.sourceLabel, isChat = true)
+            Transcript(
+                capture.text.lines().map { it.trim() }.filter { it.length > 3 && !ChatLayout.isUiStamp(it) }.map { ChatLine(it) },
+                now, capture.sourceLabel, isChat = true,
+            )
         else -> Transcript.ofText(capture.text, now, capture.sourceLabel, capture.speaker)
     }
     return if (Features.isOn(Feature.GroupCatchUp) && CatchUp.wanted(t)) t.copy(catchUp = true, myName = Features.myName) else t
@@ -397,6 +418,8 @@ private fun FoundList(
     onOpen: (Draft) -> Unit,
     onRetry: () -> Unit,
     onClose: () -> Unit,
+    /** Keep the whole thing as a plain note; null when it can't be saved (an OTP or Aadhaar in it). */
+    onSaveNote: (() -> Unit)? = null,
 ) {
     SheetHeader(heading, from)
     StatusLine(status, drafts.size, tiedCount, onRetry)
@@ -409,25 +432,41 @@ private fun FoundList(
         return
     }
     if (drafts.isEmpty() && !reading) {
-        Text(
-            if (transcript.isChat) "Nothing here with a date, a promise or a detail worth keeping."
-            else "Nothing to tie in this text. You can still save it as a note.",
-            style = MaterialTheme.typography.bodyLarge,
-        )
-        PrimaryButton("Close", onClose)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.semantics(mergeDescendants = true) {}) {
+            Text("Nothing to save here", style = MaterialTheme.typography.titleLarge)
+            Text(Reading.nothingReason(transcript), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        // on a chat, nothing found is the answer: closing is the main move, a note is the side option
+        if (transcript.isChat) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (onSaveNote != null) KnotButton("Save as a note", onSaveNote, kind = ButtonKind.Secondary)
+            KnotButton("Close", onClose, modifier = Modifier.weight(1f))
+        } else Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            KnotButton("Close", onClose, kind = ButtonKind.Secondary)
+            if (onSaveNote != null) KnotButton("Save as a note", onSaveNote, modifier = Modifier.weight(1f), haptic = true)
+        }
         return
     }
 
-    val fresh = drafts.filter { !it.alreadyTied }
+    // a group chat: the rules alone pick up too much, so wait for the on-phone read before showing anything
+    val groupRead = Reading.isGroupRead(transcript)
+    val holdBack = groupRead && reading
+    val shownDrafts = if (holdBack) drafts.filter { it.filledBy != "rules" } else drafts
+    if (holdBack && shownDrafts.isEmpty()) {
+        ReadingSkeleton()
+        PrivacyLine("Only this screen was read, because you asked. It stays on this phone.")
+        return
+    }
+    val fresh = shownDrafts.filter { !it.alreadyTied }
     Column(
         Modifier.heightIn(max = 500.dp).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         for (d in fresh) {
             val poll = d.sourceIndex?.let { transcript.lines.getOrNull(it)?.poll }?.takeIf { d.type == CardType.Poll }
-            FoundCard(d, d.updatesKnotId?.let { openTitles[it] }, poll, onTie = { onTie(d) }, onOpen = { onOpen(d) })
+            if (transcript.isChat && transcript.lines.size > 1) ChatItemCard(d, d.updatesKnotId?.let { openTitles[it] }, poll, onTie = { onTie(d) }, onOpen = { onOpen(d) })
+            else FoundCard(d, d.updatesKnotId?.let { openTitles[it] }, poll, onTie = { onTie(d) }, onOpen = { onOpen(d) })
         }
-        val old = drafts.filter { it.alreadyTied }
+        val old = shownDrafts.filter { it.alreadyTied }
         if (old.isNotEmpty()) {
             Text(
                 "Already in your knots",
@@ -438,8 +477,27 @@ private fun FoundList(
             for (d in old) AlreadyRow(d, d.updatesKnotId?.let { openTitles[it] } ?: d.title, onOpen = { onOpen(d) })
         }
     }
-    if (fresh.size > 1) KnotButton("Tie all ${fresh.size}", onTieAll, modifier = Modifier.fillMaxWidth(), haptic = true)
+    // not while the read is still going: the list can still change under the user's thumb
+    if (fresh.size > 1 && !(groupRead && reading)) KnotButton("Tie all ${fresh.size}", onTieAll, modifier = Modifier.fillMaxWidth(), haptic = true)
     PrivacyLine(if (transcript.isChat) "Only this screen was read, because you asked. It stays on this phone." else "Read and kept on this phone. Nothing was sent anywhere.")
+}
+
+/** Calm placeholder cards while the whole chat is read, instead of half-right guesses. */
+@Composable
+private fun ReadingSkeleton() {
+    val cs = MaterialTheme.colorScheme
+    val t = rememberInfiniteTransition(label = "skeleton")
+    val a by t.animateFloat(0.35f, 0.7f, infiniteRepeatable(tween(900, easing = Motion.standard), RepeatMode.Reverse), label = "alpha")
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.semantics(mergeDescendants = true) {}) {
+        Text("Reading the chat…", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Knot keeps only deadlines, plan changes and money owed, and skips the chit-chat.",
+            style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant,
+        )
+        repeat(2) {
+            Surface(color = cs.surfaceContainer, shape = Radii.card, modifier = Modifier.fillMaxWidth().height(84.dp).graphicsLayer { alpha = a }) {}
+        }
+    }
 }
 
 /** A scam, said plainly: what it is, why we think so, and what to do. Never tied. */
@@ -522,8 +580,9 @@ private fun StatusLine(status: ReadStatus, shown: Int, tiedCount: Int, onRetry: 
         Text(
             when (status) {
                 ReadStatus.Rules, ReadStatus.Reading -> "Knot is reading the whole thing on this phone…"
-                is ReadStatus.Loading -> "Getting Knot's reader ready on this phone…"
-                is ReadStatus.Done -> "Read on this phone in %.1f s".format(status.seconds) + tiedText
+                is ReadStatus.Loading -> "Getting ready. The first read after a while takes about 20 seconds…"
+                is ReadStatus.Done -> (if (status.seconds < 10) "Read on this phone in %.1f s".format(status.seconds)
+                    else "Read on this phone in ${status.seconds.toInt()} s") + tiedText
                 is ReadStatus.Failed -> "Quick read for now: the on-phone reader didn't start.$tiedText"
                 ReadStatus.NoModel -> "Quick read only. The on-phone reader isn't ready, so these come from Knot's rules.$tiedText"
             },
@@ -566,7 +625,10 @@ private fun FoundCard(d: Draft, updatesTitle: String?, poll: PollInfo?, onTie: (
                 Text("said ${d.mentions} times", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
             }
         }
-        Text(d.title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+        // the on-phone read often sharpens the quick title: fade it over instead of a jump
+        AnimatedContent(d.title, transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(160)) }, label = "title") { title ->
+            Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+        }
         val facts = listOfNotNull(d.counterparty, d.place).distinctBy { it.trim().lowercase() }
         if (d.amountPaise != null || facts.isNotEmpty()) {
             Row(verticalAlignment = Alignment.Bottom) {
@@ -577,7 +639,7 @@ private fun FoundCard(d: Draft, updatesTitle: String?, poll: PollInfo?, onTie: (
         d.due?.let { due ->
             Surface(color = cs.surfaceContainer, shape = Radii.field, modifier = Modifier.fillMaxWidth().padding(top = 2.dp)) {
                 Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Due ${fmtDay(due.date)}${due.time?.let { ", ${fmtTime(it)}" } ?: ""}", style = MaterialTheme.typography.titleMedium)
+                    Text(whenLine(d.type, due), style = MaterialTheme.typography.titleMedium)
                     WorkingLine(due.explanation)
                 }
             }
@@ -601,14 +663,72 @@ private fun FoundCard(d: Draft, updatesTitle: String?, poll: PollInfo?, onTie: (
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
             KnotButton("Edit", onOpen, kind = ButtonKind.Secondary)
             KnotButton(
-                when {
-                    updatesTitle != null -> "Update it"
-                    d.direction == Direction.None -> "Save it"
-                    else -> "Tie it"
-                },
+                if (updatesTitle != null) "Update it" else "Tie it",
                 onTie, modifier = Modifier.weight(1f), haptic = true,
             )
         }
+    }
+}
+
+/**
+ * One thing found in a chat, kept short so a list of them reads at a glance: what it is, who said it,
+ * when it's due, what changed, their words, and one tap to tie. Actions live in Edit.
+ */
+@Composable
+private fun ChatItemCard(d: Draft, updatesTitle: String?, poll: PollInfo?, onTie: () -> Unit, onOpen: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    KnotCard(onClick = onOpen, padding = 16.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            KnotTag(d.type.label, toneFor(d.direction))
+            if (d.direction != Direction.None) {
+                Spacer(Modifier.width(8.dp))
+                Text(d.direction.label, style = MaterialTheme.typography.labelMedium, color = directionColor(d.direction))
+            }
+            if (d.mentions > 1) {
+                Spacer(Modifier.width(8.dp))
+                Text("said ${d.mentions} times", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
+            }
+        }
+        Text(d.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+        val who = when (d.speaker) { null -> null; ChatLine.ME -> "You"; else -> d.speaker }
+        val whenText = d.due?.let { whenLine(d.type, it) }
+        val facts = listOfNotNull(
+            d.amountPaise?.let { rupees(it) },
+            whenText,
+            d.place,
+            who?.let { "from $it" },
+        )
+        if (facts.isNotEmpty()) {
+            Text(facts.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        d.replaces?.let { Text("Changed. It was $it", style = MaterialTheme.typography.labelMedium, color = KnotColors.Untied) }
+        d.dateNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.primary) }
+        if (updatesTitle != null) Text("Changes your knot: $updatesTitle", style = MaterialTheme.typography.labelMedium, color = KnotColors.Untied)
+        SourceQuote(d.text.trim(), from = who, maxLines = 2)
+        if (poll != null) PollVote(poll)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+            KnotButton("Edit", onOpen, kind = ButtonKind.Secondary)
+            KnotButton(
+                if (updatesTitle != null) "Update it" else "Tie it",
+                onTie, modifier = Modifier.weight(1f), haptic = true,
+            )
+        }
+    }
+}
+
+/**
+ * "Due Tue 29 Dec" for promises and bills, "On Wed 23 Dec, 4:30 PM" for things that happen, and
+ * "This was on Sat 19 Dec" once the day has gone, so nobody sets a reminder for yesterday.
+ */
+internal fun whenLine(type: CardType, due: com.codefathers.knot.understand.tier0.DueMention, today: java.time.LocalDate = java.time.LocalDate.now()): String {
+    val time = due.time?.let { ", ${fmtTime(it)}" }.orEmpty() + due.endTime?.let { " to ${fmtTime(it)}" }.orEmpty()
+    val day = fmtDay(due.date) + time
+    val happens = type in setOf(CardType.Event, CardType.Travel, CardType.Place, CardType.Document, CardType.Note)
+    return when {
+        due.date.isBefore(today) && happens -> "This was on $day"
+        due.date.isBefore(today) -> "Was due $day, now late"
+        happens -> "On $day"
+        else -> "Due $day"
     }
 }
 
@@ -715,11 +835,7 @@ private fun DraftEditor(draft: Draft, from: String?, onBack: () -> Unit, onTie: 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         KnotButton("Back", onBack, kind = ButtonKind.Secondary)
         KnotButton(
-            when {
-                draft.updatesKnotId != null -> "Update it"
-                fields.direction == Direction.None -> "Save it"
-                else -> "Tie it"
-            },
+            if (draft.updatesKnotId != null) "Update it" else "Tie it",
             { onTie(fields.applyTo(draft)) }, modifier = Modifier.weight(1f), haptic = true,
         )
     }
@@ -817,7 +933,7 @@ fun PictureWaitSheet(failed: Boolean, onClose: () -> Unit, voice: Boolean = fals
             SheetHeader(if (failed) (if (voice) "Couldn't hear this" else "Couldn't read this") else if (voice) "Listening to the voice note" else "Reading the picture", null)
             if (failed) {
                 Text(
-                    if (voice) "Knot couldn't make out the words, or Gemma isn't on this phone yet." else "No text found in it. Try a sharper photo, or select the text instead.",
+                    if (voice) "Knot couldn't make out the words. If Knot's on-phone AI isn't downloaded yet, finish Set up first." else "No text found in it. Try a sharper photo, or select the text instead.",
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 PrimaryButton("Close", onClose)

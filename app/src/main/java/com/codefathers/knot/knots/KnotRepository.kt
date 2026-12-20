@@ -30,10 +30,11 @@ class KnotRepository(private val dao: KnotDao, private val log: ActivityDao, val
 
     suspend fun tie(knot: Knot): Long {
         val now = System.currentTimeMillis()
-        val id = dao.insert(PrivateKnots.mark(knot).copy(createdAt = now, updatedAt = now))
+        val clean = KnotSource.withCleanSource(knot, KnotApp.instance.packageName)
+        val id = dao.insert(PrivateKnots.mark(clean).copy(createdAt = now, updatedAt = now))
         dao.get(id)?.let { Reminders.schedule(KnotApp.instance, it) }
         Log.i(TAG, "tie id=$id type=${knot.type} dir=${knot.direction} due=${knot.dueAt != null} by=${knot.filledBy}")
-        log("tie", id, knot.title, listOfNotNull(knot.type.label, knot.sourceLabel?.let { "from $it" }).joinToString(", "))
+        log("tie", id, clean.title, KnotSource.logDetail(clean))
         return id
     }
 
@@ -163,5 +164,29 @@ data class PromiseRecord(val who: String, val onTime: Int, val late: Int, val st
             }
             return PromiseRecord(who, onTime, late, stillLate).takeIf { it.total > 0 }
         }
+    }
+}
+
+/** Cleans up where a knot came from before it is saved or shown. */
+object KnotSource {
+    /** Apps that are not a real source: Knot itself (text picked inside Knot) and the adb shell. */
+    private val NOT_A_SOURCE = setOf("com.android.shell", "android", "com.android.systemui")
+
+    /**
+     * Drops a source that means nothing to the user ("Knot", "Shell"), so cards, Ask and Activity
+     * never say "from Knot". The other party (Flipkart) is what people want to see instead.
+     */
+    fun withCleanSource(k: Knot, ownPackage: String): Knot {
+        val pkg = k.sourcePackage
+        val selfOrShell = pkg != null && (pkg == ownPackage || pkg.startsWith("$ownPackage.") || pkg in NOT_A_SOURCE)
+        val label = k.sourceLabel?.trim()
+        val junkLabel = label != null && label.lowercase() in setOf("knot", "shell", "android", "android system", "unknown", "")
+        return if (selfOrShell || junkLabel) k.copy(sourcePackage = if (selfOrShell) null else pkg, sourceLabel = null) else k
+    }
+
+    /** "Refund, from Flipkart": the other party first, else the app it came from, else just the kind. */
+    fun logDetail(k: Knot): String {
+        val from = k.counterparty?.trim()?.takeIf { it.isNotEmpty() && !it.equals("me", true) } ?: k.sourceLabel?.trim()?.takeIf { it.isNotEmpty() }
+        return listOfNotNull(k.type.label, from?.let { "from $it" }).joinToString(", ")
     }
 }

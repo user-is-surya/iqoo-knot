@@ -236,6 +236,12 @@ object KnotAgent {
             Toast.makeText(context, "Turn on Knot screen reading first (Settings → Set up).", Toast.LENGTH_LONG).show()
             return
         }
+        // signing up or in with an empty profile would open the app and then do nothing: say so instead
+        if (goal != Goal.Cancel && component == null && (persona.name.isBlank() || persona.email.isBlank())) {
+            Toast.makeText(context, "Add your name and email in Settings > Knot Fill first, so Knot has something to fill in.", Toast.LENGTH_LONG).show()
+            onFinish(false)
+            return
+        }
         job?.cancel(); overlay?.remove()
         val title = "${goal.verb.replaceFirstChar { it.uppercase() }} · $appName" + if (goal != Goal.Cancel) " as ${persona.label}" else ""
         val ov = Overlay(svc, title, 0).also { overlay = it }
@@ -317,6 +323,8 @@ object KnotAgent {
                             val already = !acted && goal == Goal.SignUp
                             val why = if (already) "You're already signed in on $appName, so there's no new account and no trial to tie." else move.why
                             Lab.logAsync("agent", null, title, "done: $why")
+                            // the card might sit behind the other app's own screens: say it as a toast too
+                            if (already) android.os.Handler(android.os.Looper.getMainLooper()).post { Toast.makeText(app, why, Toast.LENGTH_LONG).show() }
                             // "nothing to cancel" or "already in" isn't a finish: no trial knot, no "did you cancel?"
                             ov.done(why); onFinish(acted && !switched && !(goal == Goal.Cancel && !handedFinal)); return@launch
                         }

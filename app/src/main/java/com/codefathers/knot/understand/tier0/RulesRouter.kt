@@ -45,7 +45,7 @@ object RulesRouter {
         }
         PAY_BACK.find(t)?.let {
             val dir = when (fromMe) { true -> Direction.YouOwe; false -> Direction.OwedToYou; null -> Direction.OwedToYou }
-            return Route(CardType.Iou, dir, fromMe != null, "\"${it.value.trim()}\"", bare(t))
+            return Route(CardType.Iou, dir, fromMe != null, "\"${it.value.trim()}\"", bareOrLoose(t, entities))
         }
 
         POLL.find(t)?.let { return Route(CardType.Poll, Direction.YouOwe, true, "a poll") }

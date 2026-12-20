@@ -33,7 +33,7 @@ class BundlesTest {
 
     @Test fun trainGetsTheFullTripKit() {
         val kit = Bundles.kit(train)!!
-        assertEquals("Trip kit", kit.name)
+        assertEquals("Get ready for the trip", kit.name)
         assertEquals(listOf(Step.Calendar, Step.DayPass, Step.LeaveBy, Step.Share), kit.steps)
     }
 

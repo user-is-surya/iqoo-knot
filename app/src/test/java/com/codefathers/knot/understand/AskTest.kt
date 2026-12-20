@@ -59,4 +59,58 @@ class AskTest {
         assertEquals(Ask.Kind.IOwe, Ask.kind("mujhe kitna dena hai?"))
         assertTrue(Ask.exact("what do I owe?", all, today)!!.text.contains("₹1,240"))
     }
+    @Test fun noChipsWhenNothingSaved() {
+        assertTrue(Ask.suggestions(emptyList(), today).isEmpty())
+    }
+
+    @Test fun chipsOnlyWhenTheyHaveAnAnswer() {
+        val chips = Ask.suggestions(all, today)
+        // EB bill tomorrow, Arjun/gas/refund later this week (Thu 17 to Sun 20 Dec)
+        assertTrue(chips.toString(), Ask.Q_WEEK in chips)
+        assertTrue(Ask.Q_TODAY !in chips)
+        assertTrue(Ask.Q_LATE !in chips)
+        assertTrue(Ask.Q_OWED in chips && Ask.Q_OWE in chips && Ask.Q_WIFI in chips)
+        // only a Wi-Fi knot saved: just the Wi-Fi chip
+        assertEquals(listOf(Ask.Q_WIFI), Ask.suggestions(listOf(wifi), today))
+        // only an undated note: nothing to ask
+        assertTrue(Ask.suggestions(listOf(k(9, CardType.Note, Direction.None, "Shoe size 9")), today).isEmpty())
+    }
+
+    @Test fun owedChipNeedsAnAmount() {
+        assertTrue(Ask.Q_OWED !in Ask.suggestions(listOf(gas), today))
+        assertTrue(Ask.Q_OWED in Ask.suggestions(listOf(arjun), today))
+    }
+
+    @Test fun lateAndTodayChips() {
+        val late = k(10, CardType.Bill, Direction.YouOwe, "Phone bill", paise = 49900, due = today.minusDays(2).atTime(23, 59))
+        val now = k(11, CardType.Task, Direction.YouOwe, "Send the report", due = today.atTime(18, 0))
+        val chips = Ask.suggestions(listOf(late, now), today)
+        assertTrue(chips.toString(), Ask.Q_LATE in chips && Ask.Q_TODAY in chips)
+        assertTrue(Ask.Q_WEEK !in chips) // nothing more this week than today
+        val a = Ask.exact(Ask.Q_LATE, listOf(late, now), today)!!
+        assertEquals(listOf(10L), a.sources.map { it.id })
+        assertTrue(a.text, a.text.contains("Phone bill"))
+    }
+
+    @Test fun everyChipIsAnsweredExactly() {
+        for (q in Ask.suggestions(all, today)) {
+            val a = Ask.exact(q, all, today, showPrivate = true)
+            assertTrue(q, a != null && a.sources.isNotEmpty())
+        }
+    }
+
+    @Test fun wifiListAndPrivacy() {
+        assertEquals(Ask.Kind.Wifi, Ask.kind(Ask.Q_WIFI))
+        assertEquals(Ask.Kind.Search, Ask.kind("rahul wifi password?"))
+        val home = k(12, CardType.Wifi, Direction.None, "Home Wi-Fi", refs = "WifiName:Home\nWifiPassword:tea@2024").copy(sensitive = true)
+        val shown = Ask.exact(Ask.Q_WIFI, listOf(wifi, home), today, showPrivate = true)!!
+        assertTrue(shown.text, shown.text.contains("mango@123") && shown.text.contains("tea@2024"))
+        val hidden = Ask.exact(Ask.Q_WIFI, listOf(wifi, home), today)!!
+        assertTrue(hidden.text, hidden.text.contains("mango@123") && !hidden.text.contains("tea@2024"))
+    }
+
+    @Test fun suggestionsAreEnglish() {
+        val ascii = Regex("^[A-Za-z' ?-]+$")
+        for (q in listOf(Ask.Q_LATE, Ask.Q_TODAY, Ask.Q_WEEK, Ask.Q_OWED, Ask.Q_OWE, Ask.Q_WIFI)) assertTrue(q, ascii.matches(q))
+    }
 }

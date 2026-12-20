@@ -34,12 +34,12 @@ object Bundles {
         if (k.status != Status.Open || k.dueAt == null) return null
         val leave = if (LeaveBy.canLeave(k)) Step.LeaveBy else null
         val kit = when {
-            k.type == CardType.Travel -> Kit("Trip kit", listOfNotNull(Step.Calendar, Step.DayPass, leave, Step.Share))
-            k.type == CardType.Event -> Kit("Event kit", listOfNotNull(Step.Calendar, Step.DayPass, leave.takeIf { k.place != null }, Step.Share))
+            k.type == CardType.Travel -> Kit("Get ready for the trip", listOfNotNull(Step.Calendar, Step.DayPass, leave, Step.Share))
+            k.type == CardType.Event -> Kit("Get ready for it", listOfNotNull(Step.Calendar, Step.DayPass, leave.takeIf { k.place != null }, Step.Share))
             k.type == CardType.Bill && k.direction == Direction.YouOwe ->
-                Kit("Bill kit", listOfNotNull(Step.Countdown, Step.Calendar, Step.Pay.takeIf { k.refList.any { it.first == Entity.Kind.UpiId.name } }))
+                Kit("Get this bill paid", listOfNotNull(Step.Countdown, Step.Calendar, Step.Pay.takeIf { k.refList.any { it.first == Entity.Kind.UpiId.name } }))
             (k.type == CardType.Refund || k.type == CardType.Iou) && k.direction == Direction.OwedToYou ->
-                Kit("Chase kit", listOf(Step.Countdown, Step.Calendar))
+                Kit("Do all of these", listOf(Step.Countdown, Step.Calendar))
             else -> null
         }
         return kit?.takeIf { it.steps.size >= 2 }

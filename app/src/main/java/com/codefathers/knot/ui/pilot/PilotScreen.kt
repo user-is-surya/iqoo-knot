@@ -64,23 +64,31 @@ import kotlinx.coroutines.launch
 fun PilotScreen(onBack: () -> Unit, start: String? = null, onEditPersonas: () -> Unit = {}) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
-    val personas = remember { ProfileStore.loadAll(context) }
+    // read again on every return, so details filled in Knot Fill show up straight away
+    var personas by remember { mutableStateOf(ProfileStore.loadAll(context)) }
     val asked = start?.split('|')
     var goal by remember(start) { mutableStateOf(asked?.getOrNull(0)?.let { g -> Goal.entries.firstOrNull { it.name == g } } ?: Goal.SignUp) }
     // only apps that are really on this phone are suggested, never a wall of brands
     val onPhone = remember { Services.ALL.filter { context.packageManager.getLaunchIntentForPackage(it.pkg) != null }.take(4) }
-    var service by remember(start) { mutableStateOf<KnownService?>(asked?.getOrNull(1)?.let(Services::find) ?: onPhone.firstOrNull()) }
+    // nothing is picked for you: the app comes from the request, or from your tap
+    var service by remember(start) { mutableStateOf<KnownService?>(asked?.getOrNull(1)?.let(Services::find)) }
     val askedPersona = asked?.getOrNull(2)?.takeIf { it.isNotBlank() }
     var other by remember { mutableStateOf("") }
     var persona by remember { mutableIntStateOf(0) }
-    var trial by remember { mutableStateOf(true) }
+    var trial by remember { mutableStateOf(false) }
+    var sent by remember { mutableStateOf<String?>(null) }
     var days by remember { mutableIntStateOf(30) }
     var price by remember { mutableStateOf("") }
     var reader by remember { mutableStateOf(KnotReaderService.active != null) }
     val owner = LocalLifecycleOwner.current
-    LaunchedEffect(owner) { owner.repeatOnLifecycle(Lifecycle.State.RESUMED) { reader = KnotReaderService.active != null } }
+    LaunchedEffect(owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            reader = KnotReaderService.active != null
+            personas = ProfileStore.loadAll(context)
+        }
+    }
     // the right persona for the app, unless you picked one
-    LaunchedEffect(service) {
+    LaunchedEffect(service, personas) {
         val named = askedPersona?.let { a -> personas.indexOfFirst { it.label.equals(a, true) } }?.takeIf { it >= 0 }
         service?.let { s -> persona = named ?: personas.indexOf(Personas.pick(personas, s.pkg, null)).coerceAtLeast(0) }
     }
@@ -132,12 +140,25 @@ fun PilotScreen(onBack: () -> Unit, start: String? = null, onEditPersonas: () ->
             }
             if (goal != Goal.Cancel) item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    com.codefathers.knot.ui.components.SectionTitle("As", Modifier.weight(1f))
-                    com.codefathers.knot.ui.components.KnotButton("Edit personas", onEditPersonas, kind = com.codefathers.knot.ui.components.ButtonKind.Quiet)
+                    com.codefathers.knot.ui.components.SectionTitle("Your details", Modifier.weight(1f))
+                    com.codefathers.knot.ui.components.KnotButton("Edit details", onEditPersonas, kind = com.codefathers.knot.ui.components.ButtonKind.Quiet)
                 }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (personas.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     personas.forEachIndexed { i, p ->
                         FilterChip(selected = persona == i, onClick = { persona = i }, label = { Text(p.label + if (p.isEmpty) " (empty)" else "") })
+                    }
+                }
+                val chosen = personas.getOrNull(persona) ?: personas.firstOrNull()
+                val missing = chosen?.let { PilotRules.missing(goal, it.name, it.email, it.phone) }
+                if (chosen != null && missing == null) Text(
+                    listOf(chosen.name, chosen.email).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (missing != null) com.codefathers.knot.ui.components.CardSurface(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(missing, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(8.dp))
+                        com.codefathers.knot.ui.components.KnotButton("Fill them", onEditPersonas)
                     }
                 }
             }
@@ -168,9 +189,11 @@ fun PilotScreen(onBack: () -> Unit, start: String? = null, onEditPersonas: () ->
             }
             item {
                 val name = service?.name ?: other.trim().ifBlank { "this app" }
+                val chosen = personas.getOrNull(persona) ?: personas.firstOrNull()
+                val detailsOk = goal == Goal.Cancel || chosen != null && PilotRules.missing(goal, chosen.name, chosen.email, chosen.phone) == null
                 com.codefathers.knot.ui.components.KnotButton(
                     text = when (goal) { Goal.SignUp -> "Sign me up on $name"; Goal.LogIn -> "Log me in to $name"; Goal.Cancel -> "Walk me to cancel $name" },
-                    enabled = reader && (service != null || other.isNotBlank()),
+                    enabled = reader && (service != null || other.isNotBlank()) && detailsOk,
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     onClick = {
                         val s = service
@@ -185,6 +208,7 @@ fun PilotScreen(onBack: () -> Unit, start: String? = null, onEditPersonas: () ->
                         val tieIt = goal == Goal.SignUp && trial
                         val pricePaise = price.toLongOrNull()?.times(100)
                         val g = goal
+                        sent = PilotRules.sentLine(g, name)
                         KnotAgent.pilot(context, g, name, p, pkg, url) { finished ->
                             if (finished && tieIt) {
                                 CoroutineScope(Dispatchers.IO).launch {
@@ -194,6 +218,9 @@ fun PilotScreen(onBack: () -> Unit, start: String? = null, onEditPersonas: () ->
                         }
                     },
                 )
+            }
+            sent?.let { line ->
+                item { Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             item {
                 com.codefathers.knot.ui.components.SectionTitle("What Knot never does")
@@ -212,7 +239,7 @@ private fun WhoDoesWhat() {
     val cs = MaterialTheme.colorScheme
     com.codefathers.knot.ui.components.CardSurface(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Step("Knot", "Opens the app and fills your name, email, phone and the rest from a persona.", cs.tertiary)
+            Step("Knot", "Opens the app and fills your name, email, phone and the rest from Knot Fill.", cs.tertiary)
             Step("You", "Type the password or OTP, and press Create account, Pay or Cancel yourself.", com.codefathers.knot.ui.theme.KnotColors.Saffron)
             Step("Knot", "Turns a free trial into a knot that warns you two days before it goes paid.", cs.tertiary)
         }
@@ -228,4 +255,27 @@ private fun Step(who: String, what: String, tone: androidx.compose.ui.graphics.C
         )
         Text(what, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
     }
+}
+
+/** Rules for the Get in, get out page, kept pure so they can be tested. */
+object PilotRules {
+    /**
+     * Why the button can't run yet, or null when the details are enough. Signing up needs a name
+     * and an email; logging in needs an email or a phone number. Cancelling needs nothing.
+     */
+    fun missing(goal: Goal, name: String, email: String, phone: String): String? = when (goal) {
+        Goal.SignUp -> when {
+            name.isBlank() && email.isBlank() -> "Add your name and email in Knot Fill first. Knot types them for you."
+            name.isBlank() -> "Add your name in Knot Fill first."
+            email.isBlank() -> "Add your email in Knot Fill first."
+            else -> null
+        }
+        Goal.LogIn -> if (email.isBlank() && phone.isBlank()) "Add your email or phone in Knot Fill first." else null
+        else -> null
+    }
+
+    /** Shown under the button after a tap, so it never looks like nothing happened. */
+    fun sentLine(goal: Goal, app: String): String =
+        if (goal == Goal.Cancel) "Knot opened the plan page for $app. You press the final cancel button yourself."
+        else "Knot opened $app. Its Stop button stays on screen while it works. If you're already signed in there, there's nothing to do."
 }

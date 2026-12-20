@@ -33,8 +33,19 @@ object Lab {
         val thermal: Int? = null,
         val headroom: Float? = null,
     ) {
-        /** About 3.5 characters a token for this mix of English and Indian languages: an estimate, labelled as one. */
-        val approxTokPerSec: Double? get() = outChars?.takeIf { ms > 0 && it > 0 }?.let { (it / 3.5) / ((ms - (firstMs ?: 0)).coerceAtLeast(1) / 1000.0) }
+        /**
+         * About 3.5 characters a token for this mix of English and Indian languages: an estimate, labelled as one.
+         * Counted over the whole read, not "after the first knot": the first knot can arrive near the end,
+         * which left a few milliseconds to divide by and gave nonsense like 9,810 tokens/s.
+         */
+        val approxTokPerSec: Double? get() = Lab.tokPerSec(outChars, ms)
+    }
+
+    /** Characters written over [ms], as tokens a second. Null when there is too little to measure or the result can't be real. */
+    fun tokPerSec(outChars: Int?, ms: Long): Double? {
+        if (outChars == null || outChars < 20 || ms < 300) return null
+        val rate = (outChars / 3.5) / (ms / 1000.0)
+        return rate.takeIf { it in 0.1..300.0 }
     }
 
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)

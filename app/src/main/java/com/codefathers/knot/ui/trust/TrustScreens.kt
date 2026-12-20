@@ -110,29 +110,42 @@ fun PrivacyScreen(onBack: () -> Unit) {
         android.Manifest.permission.INTERNET !in perms
     }
     val modelReady = remember { ModelDownload.missing(context).isEmpty() }
-    // bytes this app sent, counted by Android, not us: since the model download finished (same boot), else since the phone started
-    val baseline = remember { ModelDownload.txAfterDownload(context) }
-    val sinceDownload = baseline != null && TrafficStats.getUidTxBytes(uid) >= baseline
-    val sent by produceState(TrafficStats.getUidTxBytes(uid) - (if (sinceDownload) baseline!! else 0L)) {
-        while (true) { value = TrafficStats.getUidTxBytes(uid) - (if (sinceDownload) baseline!! else 0L); delay(1000) }
+    // Bytes this app sent, counted by Android, not by Knot. Best baseline: the moment the model
+    // download finished (same boot). Without one (models copied by USB, or a restart since), count
+    // from when this page opened, so the big number is never the download itself.
+    val opened = remember { TrafficStats.getUidTxBytes(uid) }
+    val baseline = remember { ModelDownload.txAfterDownload(context)?.takeIf { opened >= it } }
+    val since = baseline ?: opened
+    val sent by produceState(if (opened < 0) -1L else opened - since) {
+        while (true) {
+            val now = TrafficStats.getUidTxBytes(uid)
+            value = if (now < 0) -1L else (now - since).coerceAtLeast(0)
+            delay(1000)
+        }
     }
     val airplane by produceState(false) {
         while (true) { value = Settings.Global.getInt(context.contentResolver, Settings.Global.AIRPLANE_MODE_ON, 0) == 1; delay(1500) }
     }
     val model = remember { Gemma.candidates(context).firstOrNull() }
-    val shown by animateIntAsState(sent.coerceAtLeast(0).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), label = "sent")
+    var details by remember { mutableStateOf(false) }
 
     Page("Privacy", "What Knot sees, where it keeps it, and proof that it stays on this phone.", onBack) {
         item {
             val cs = MaterialTheme.colorScheme
             Surface(color = cs.inverseSurface, contentColor = cs.inverseOnSurface, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
                 Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(if (sent < 0) "Not reported" else "%,d".format(shown), style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"))
-                        if (sent >= 0) Text(" bytes", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
+                    if (sent < 0) {
+                        Text("Not reported", style = MaterialTheme.typography.headlineMedium)
+                        Text("This phone doesn't share its network count with apps.", color = cs.inverseOnSurface.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        val (num, unit) = PrivacyText.size(sent)
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(num, style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+                            Text(" $unit", style = MaterialTheme.typography.headlineSmall, maxLines = 1, softWrap = false, modifier = Modifier.padding(bottom = 8.dp))
+                        }
+                        Text(PrivacyText.sentLine(baseline != null), color = cs.inverseOnSurface.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
+                        Text("Android counts this, not Knot. Leave this page open while you use Knot to watch it stay at 0.", color = cs.inverseOnSurface.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
                     }
-                    Text(if (sinceDownload) "sent by Knot since the model finished downloading" else "sent by Knot since this phone started", color = cs.inverseOnSurface.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
-                    Text("Counted live by Android for Knot's app ID ($uid), not by Knot.", color = cs.inverseOnSurface.copy(alpha = 0.7f), style = MaterialTheme.typography.bodySmall)
                     if (airplane) {
                         Spacer(Modifier.padding(top = 6.dp))
                         Surface(color = KnotColors.Saffron, contentColor = KnotColors.Ink, shape = com.codefathers.knot.ui.theme.Radii.tag) {
@@ -143,25 +156,68 @@ fun PrivacyScreen(onBack: () -> Unit) {
             }
         }
         item {
-            Fact(noInternet || modelReady, if (noInternet) "Knot can't go online" else "Internet only to get Gemma, once",
-                if (noInternet) "Knot never asks Android for internet access, so Android itself blocks it from sending anything. There is no server."
-                else if (modelReady) "Knot used the internet once, to download Gemma from Hugging Face. There is no server and no account. Your messages never leave this phone."
-                else "Knot is downloading Gemma (the only thing it uses the internet for). Your messages never leave this phone.")
+            Fact(true, if (noInternet) "Knot can't go online" else "Internet only for the AI download",
+                if (noInternet) "Knot never asks Android for internet access, so it can't send anything. There is no server."
+                else if (modelReady) "Knot only goes online to download its AI, once. There is no server and no account. Your messages never leave this phone."
+                else "Knot goes online only to download its AI, once. There is no server and no account. Your messages never leave this phone.")
         }
         item {
             Fact(model != null, "Understanding runs on this phone",
-                model?.let { "Gemma (${it.label}, ${it.file.length() / 1_000_000} MB) reads your messages here, on the ${it.proc.name}." } ?: "No model on this phone yet: Knot uses its built-in rules.")
+                if (model != null) "Knot's AI reads your messages here, on the phone. Nothing goes to a server."
+                else "Knot's AI isn't on this phone yet, so Knot uses its built-in rules. Those run on the phone too.")
         }
-        item { Fact(true, "Your knots are encrypted", "Stored with SQLCipher. The key is locked in the Android Keystore and never leaves it.") }
-        item { Fact(true, "It reads only when you ask", "The screen is read only when you hold the side key, select text or share. Password fields are never read.") }
-        item { Fact(true, "Some things are never kept", "OTPs, Aadhaar numbers, card numbers and passwords are never saved. Scam messages are flagged, not stored.") }
+        item { Fact(true, "Your knots are locked", "They're stored encrypted, with a key only this phone has.") }
+        item { Fact(true, "It reads only when you ask", "The screen is read only when you hold the side key, select text or share. Password boxes are never read.") }
+        item { Fact(true, "Some things are never kept", "OTPs, Aadhaar numbers, card numbers and passwords are never saved. Scam messages get a warning and aren't saved.") }
         item { Fact(true, "Logs carry numbers, not words", "Timings and counts only. Your message text never goes into a log.") }
+        item {
+            Tile {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Details", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { details = !details }) { Text(if (details) "Hide" else "Show") }
+                }
+                if (details) {
+                    val lines = buildList {
+                        add("Encryption: SQLCipher database, key kept in the Android Keystore.")
+                        add("Network count: TrafficStats for Knot's app ID ($uid).")
+                        model?.let { add("AI model: ${it.label}, ${it.file.length() / 1_000_000} MB, on the ${it.proc.name}.") }
+                        if (baseline == null && opened > 0) add("Sent by Knot since the phone started: ${PrivacyText.size(opened).let { (n, u) -> "$n $u" }}. That count includes the one-time AI download, if it ran since then.")
+                    }
+                    for (l in lines) Text(l, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
     }
+}
+
+/** Privacy page wording, kept pure so it can be tested. */
+object PrivacyText {
+    /** "0" "bytes", "812" "bytes", "4.2" "KB", "29.5" "MB": short enough that the unit never wraps. */
+    fun size(bytes: Long): Pair<String, String> = when {
+        bytes < 1_000 -> bytes.coerceAtLeast(0).toString() to if (bytes == 1L) "byte" else "bytes"
+        bytes < 1_000_000 -> String.format(java.util.Locale.US, "%.1f", bytes / 1_000.0) to "KB"
+        bytes < 1_000_000_000 -> String.format(java.util.Locale.US, "%.1f", bytes / 1_000_000.0) to "MB"
+        else -> String.format(java.util.Locale.US, "%.2f", bytes / 1_000_000_000.0) to "GB"
+    }
+
+    fun sentLine(sinceDownload: Boolean): String =
+        if (sinceDownload) "sent by Knot since the AI download finished" else "sent by Knot since you opened this page"
 }
 
 // ---------------------------------------------------------------- lab
 
-private fun median(xs: List<Long>): Long? = xs.sorted().takeIf { it.isNotEmpty() }?.let { it[it.size / 2] }
+/** Lab page rules, kept pure so they can be tested. */
+object LabText {
+    fun median(xs: List<Long>): Long? = xs.sorted().takeIf { it.isNotEmpty() }?.let { it[it.size / 2] }
+
+    fun runs(n: Int): String = if (n == 1) "1 run" else "$n runs"
+
+    /** E4B only on phones that can load it (or when it's already picked, so it can be switched back). */
+    fun offerBig(tier: DeviceProfile.Tier, picked: String): Boolean = tier == DeviceProfile.Tier.FLAGSHIP || picked == "e4b"
+
+    /** The NPU route exists only for Snapdragon chips in Knot. */
+    fun offerNpu(qualcomm: Boolean, picked: String): Boolean = qualcomm || picked == "npu"
+}
 
 @Composable
 fun LabScreen(onBack: () -> Unit) {
@@ -178,7 +234,7 @@ fun LabScreen(onBack: () -> Unit) {
     val choice = remember(choiceTick) { ModelChoice.read(context) }
     val model = remember(choiceTick, profile.thermal) { Gemma.candidates(context).firstOrNull()?.label ?: "none" }
 
-    Page("Lab", "Real numbers from real runs on this phone. Export them as CSV.", onBack) {
+    Page("Lab", "For developers. Real numbers from real runs on this phone, to export as CSV.", onBack) {
         item {
             Tile {
                 Text("${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}", style = MaterialTheme.typography.titleMedium)
@@ -193,11 +249,14 @@ fun LabScreen(onBack: () -> Unit) {
         }
         item {
             Tile {
+                // only offer what can run here: E4B needs a flagship's memory, NPU a Snapdragon
+                val bigOk = LabText.offerBig(profile.tier, choice.model)
+                val npuOk = LabText.offerNpu(profile.qualcomm, choice.proc)
                 Text("Gemma on this phone", style = MaterialTheme.typography.titleMedium)
-                Text("Auto picks from memory, chip and heat. E4B reads better, E2B is lighter.",
+                Text(if (bigOk) "Auto picks from memory, chip and heat. E4B reads better, E2B is lighter." else "Auto picks from memory, chip and heat. This phone runs E2B; E4B needs about 12 GB of RAM.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                ChoiceRow(listOf("auto" to "Auto", "e4b" to "E4B", "e2b" to "E2B"), choice.model) { ModelChoice.setModel(context, it); choiceTick++ }
-                ChoiceRow(listOf("auto" to "Auto", "npu" to "NPU", "gpu" to "GPU", "cpu" to "CPU"), choice.proc) { ModelChoice.setProc(context, it); choiceTick++; if (it == "npu") ModelDownload.start(context) }
+                ChoiceRow(listOfNotNull("auto" to "Auto", ("e4b" to "E4B").takeIf { bigOk }, "e2b" to "E2B"), choice.model) { ModelChoice.setModel(context, it); choiceTick++ }
+                ChoiceRow(listOfNotNull("auto" to "Auto", ("npu" to "NPU").takeIf { npuOk }, "gpu" to "GPU", "cpu" to "CPU"), choice.proc) { ModelChoice.setProc(context, it); choiceTick++; if (it == "npu") ModelDownload.start(context) }
                 if (choice.proc == "npu") Text(
                     if (profile.hasQualcommNpuRuntime) "NPU: Gemma is fetched once more in a form this Snapdragon can compile (2.6 GB on Wi-Fi), then built for this chip the first time it runs (a few minutes, once). Until then Knot uses the GPU."
                     else "This phone's chip has no NPU route in Knot yet, so Gemma runs on the GPU.",
@@ -207,27 +266,32 @@ fun LabScreen(onBack: () -> Unit) {
                     Text("Auto moved to E2B because E4B was slow here.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                     TextButton(onClick = { ModelChoice.markBigTooSlow(context, false); choiceTick++ }) { Text("Try E4B again") }
                 }
-                if (!profile.hasQualcommNpuRuntime) Text("NPU: needs a model built for this chip; Knot uses the GPU meanwhile.",
+                if (npuOk && !profile.hasQualcommNpuRuntime) Text("NPU: needs a model built for this chip; Knot uses the GPU meanwhile.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
             val reads = runs.filter { it.kind == "read" }
+            fun secs(xs: List<Long>) = LabText.median(xs)?.let { "%.1f s".format(it / 1000.0) to xs.size }
+            val tok = reads.mapNotNull { it.approxTokPerSec }
             val rows = listOf(
-                "Rules (tier 0)" to median(runs.filter { it.kind == "tier0" }.map { it.ms })?.let { "$it ms" },
-                "Model load" to median(runs.filter { it.kind == "load" }.map { it.ms })?.let { "%.1f s".format(it / 1000.0) },
-                "First knot" to median(reads.mapNotNull { it.firstMs })?.let { "%.1f s".format(it / 1000.0) },
-                "Whole read" to median(reads.map { it.ms })?.let { "%.1f s".format(it / 1000.0) },
-                "Writing speed" to reads.mapNotNull { it.approxTokPerSec }.sorted().takeIf { it.isNotEmpty() }?.let { "≈ %.0f tokens/s".format(it[it.size / 2]) },
-                "Memory (app)" to median(runs.mapNotNull { it.pssMb?.toLong() })?.let { "$it MB" },
+                "Rules, no AI" to runs.filter { it.kind == "tier0" }.map { it.ms }.let { xs -> LabText.median(xs)?.let { "$it ms" to xs.size } },
+                "Model load" to secs(runs.filter { it.kind == "load" }.map { it.ms }),
+                "First knot" to secs(reads.mapNotNull { it.firstMs }),
+                "Whole read" to secs(reads.map { it.ms }),
+                "Writing speed" to tok.sorted().takeIf { it.isNotEmpty() }?.let { "≈ %.0f tokens/s".format(it[it.size / 2]) to it.size },
+                "Memory (app)" to runs.mapNotNull { it.pssMb?.toLong() }.let { xs -> LabText.median(xs)?.let { "$it MB" to xs.size } },
             )
             Tile {
-                Text("Medians over ${runs.size} runs", style = MaterialTheme.typography.titleMedium)
+                Text("Typical numbers", style = MaterialTheme.typography.titleMedium)
+                Text(if (runs.isEmpty()) "No runs yet. Tie a knot or tap Benchmark." else "Middle value (median) of the runs counted on the right.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 for ((k, v) in rows) Row {
                     Text(k, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    Text(v ?: "—", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text(v?.first ?: "—", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text(v?.second?.let { "  ${LabText.runs(it)}" } ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text("Tokens/s is estimated from characters written (about 3.5 per token).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Writing speed is estimated from the characters written over the whole read (about 3.5 per token), so it is a floor.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
@@ -291,12 +355,27 @@ fun ActivityScreen(onBack: () -> Unit, onOpenKnot: (Long) -> Unit) {
     val repo = KnotApp.instance.repository
     val scope = rememberCoroutineScope()
     val items by remember { repo.activity() }.collectAsState(emptyList())
+    var confirmClear by remember { mutableStateOf(false) }
+    if (confirmClear) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { confirmClear = false },
+        title = { Text("Clear the activity log?") },
+        text = { Text("This removes the list of what Knot did. Your knots stay.") },
+        confirmButton = { TextButton(onClick = { confirmClear = false; scope.launch { repo.clearActivity() } }) { Text("Clear") } },
+        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Keep") } },
+    )
     Page("Activity", "Everything Knot did or helped you do, newest first. Kept for 90 days, encrypted.", onBack) {
-        if (items.isEmpty()) item { Text("Nothing yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (items.isEmpty()) item { Text("Nothing yet. When you tie a knot or Knot opens something for you, it shows up here.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(items, key = { it.id }) { a -> ActivityRow(a, onOpenKnot) }
-        if (items.isNotEmpty()) item { TextButton(onClick = { scope.launch { repo.clearActivity() } }) { Text("Clear the log") } }
+        if (items.isNotEmpty()) item {
+            Spacer(Modifier.padding(top = 12.dp))
+            TextButton(onClick = { confirmClear = true }) { Text("Clear the log") }
+        }
     }
 }
+
+/** Older log lines said "Refund, from Knot" or "from Shell": the app itself is not a source. */
+internal fun cleanDetail(detail: String?): String? =
+    detail?.replace(Regex(",? ?from (Knot|Shell|Android)(?=,|$)", RegexOption.IGNORE_CASE), "")?.trim()?.trimEnd(',')?.takeIf { it.isNotBlank() }
 
 private val VERB = mapOf(
     "tie" to "Tied", "edit" to "Edited", "untie" to "Untied", "auto_untie" to "Untied by itself", "reopen" to "Tied again",
@@ -317,7 +396,7 @@ private fun ActivityRow(a: Activity, onOpenKnot: (Long) -> Unit) {
                 Text(t, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             a.title?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            a.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            cleanDetail(a.detail)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }

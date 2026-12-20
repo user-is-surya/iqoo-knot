@@ -21,7 +21,29 @@ data class AskAnswer(val text: String, val sources: List<Knot>, val exact: Boole
  * can be (a Wi-Fi password, a due date) and by Gemma only when it needs wording.
  */
 object Ask {
-    enum class Kind { Due, OwedToMe, IOwe, Search }
+    enum class Kind { Due, OwedToMe, IOwe, Wifi, Search }
+
+    /** Chip questions. Each one is shown only when the user's own knots can answer it. */
+    const val Q_LATE = "What's late?"
+    const val Q_TODAY = "What's due today?"
+    const val Q_WEEK = "What's due this week?"
+    const val Q_OWED = "Who owes me money?"
+    const val Q_OWE = "What do I owe?"
+    const val Q_WIFI = "Wi-Fi passwords"
+
+    /** Said when nothing matches, so the user knows what to try next. */
+    const val NO_MATCH = "Nothing in your knots matches that. Try a name, a shop or a word from the message."
+    const val NOTHING_SAVED = "You haven't saved anything yet, so there's nothing to look in."
+
+    /** "Nothing about gas booking in your knots yet.": the no-match line, naming what was asked. */
+    fun noMatch(q: String): String {
+        val words = keywords(q).filter { it.length >= 3 && it.any(Char::isLetter) }.take(3)
+        return if (words.isEmpty()) NO_MATCH else "Nothing about ${words.joinToString(" ")} in your knots yet."
+    }
+
+    private val WIFI_Q = Regex("(?i)wi-?fi|password")
+    private val WIFI_WORDS = setOf("wifi", "password", "passwords", "all", "saved", "list", "network", "networks", "my")
+    private val LATE_Q = Regex("(?i)\\b(late|overdue|missed)\\b")
 
     private val OWED_TO_ME = Regex("(?i)owe(?:s|d)? me|owed to me|people owe|who owes|enakku .{0,20}(?:tharanum|kudukkanum|varanum)|mujhe .{0,15}(?:dene|milne)")
     private val I_OWE = Regex("(?i)(?:do|should|must) i (?:owe|pay)|i owe|what do i (?:owe|have to pay)|naan .{0,20}(?:tharanum|kudukkanum|kattanum)|mujhe .{0,15}(?:dena|bharna)|bills?")
@@ -38,8 +60,48 @@ object Ask {
     fun kind(q: String): Kind = when {
         OWED_TO_ME.containsMatchIn(q) -> Kind.OwedToMe
         I_OWE.containsMatchIn(q) && !q.contains("password", true) -> Kind.IOwe
-        DUE.containsMatchIn(q) -> Kind.Due
+        // "wifi passwords" with no name in it: list every saved network
+        WIFI_Q.containsMatchIn(q) && keywords(q).all { it in WIFI_WORDS } -> Kind.Wifi
+        DUE.containsMatchIn(q) || LATE_Q.containsMatchIn(q) -> Kind.Due
         else -> Kind.Search
+    }
+
+    /**
+     * The chips under the question box, built from the user's open knots. A chip only shows when
+     * its answer would have something in it, so a fresh install shows none.
+     */
+    fun suggestions(open: List<Knot>, today: LocalDate): List<String> {
+        val live = open.filter { it.status == Status.Open }
+        fun has(q: String) = exact(q, live, today)?.sources?.isNotEmpty() == true
+        val out = mutableListOf<String>()
+        if (has(Q_LATE)) out += Q_LATE
+        val todayCount = exact(Q_TODAY, live, today)?.sources?.size ?: 0
+        val weekCount = exact(Q_WEEK, live, today)?.sources?.size ?: 0
+        if (todayCount > 0) out += Q_TODAY
+        if (weekCount > todayCount) out += Q_WEEK
+        if (live.any { it.direction == Direction.OwedToYou && it.amountPaise != null }) out += Q_OWED
+        if (live.any { it.direction == Direction.YouOwe }) out += Q_OWE
+        if (live.any { wifiPassword(it) != null }) out += Q_WIFI
+        return out
+    }
+
+    private fun wifiPassword(k: Knot): String? = k.refList.firstOrNull { it.first == "WifiPassword" }?.second
+
+    /**
+     * Every saved Wi-Fi password. Private ones are only spelled out when the caller will unlock
+     * them first (the Ask screen does); anything else just says they are private.
+     */
+    private fun wifi(open: List<Knot>, showPrivate: Boolean): AskAnswer? {
+        val nets = open.filter { wifiPassword(it) != null }
+        if (nets.isEmpty()) return null
+        fun line(k: Knot): String {
+            val name = k.refList.firstOrNull { it.first == "WifiName" }?.second
+            val pw = if (k.sensitive && !showPrivate) "password is private, unlock in Knot to see it" else "password ${wifiPassword(k)}"
+            return listOfNotNull(name?.let { "Wi-Fi $it" }, pw).joinToString(", ")
+        }
+        val text = if (nets.size == 1) line(nets[0]).replaceFirstChar { it.uppercase() } + "."
+        else "${nets.size} Wi-Fi passwords: " + nets.joinToString("; ") { line(it).removePrefix("Wi-Fi ") } + "."
+        return AskAnswer(text, nets, true)
     }
 
     fun keywords(q: String): List<String> = q.lowercase()
@@ -49,10 +111,11 @@ object Ask {
         .distinct()
 
     /** Questions the ledger answers exactly: sums and due lists. Null if it's a search question. */
-    fun exact(q: String, open: List<Knot>, today: LocalDate): AskAnswer? = when (kind(q)) {
+    fun exact(q: String, open: List<Knot>, today: LocalDate, showPrivate: Boolean = false): AskAnswer? = when (kind(q)) {
         Kind.OwedToMe -> money(open.filter { it.direction == Direction.OwedToYou }, "People owe you", "Nobody owes you anything right now.")
         Kind.IOwe -> money(open.filter { it.direction == Direction.YouOwe }, "You owe", "You don't owe anything right now.")
         Kind.Due -> due(q, open, today)
+        Kind.Wifi -> wifi(open, showPrivate)
         Kind.Search -> null
     }
 
@@ -68,6 +131,15 @@ object Ask {
 
     private fun due(q: String, open: List<Knot>, today: LocalDate): AskAnswer {
         val l = q.lowercase()
+        if (LATE_Q.containsMatchIn(l) && !DUE.containsMatchIn(l)) {
+            val late = open.filter { it.dueAt != null && it.direction != Direction.None && localOf(it.dueAt).toLocalDate().isBefore(today) }
+                .sortedBy { it.dueAt }
+            val text = if (late.isEmpty()) "Nothing is late. You're all caught up."
+            else "${late.size} thing${if (late.size == 1) " is" else "s are"} late: " + late.joinToString("; ") { k ->
+                "${k.title} (was due ${fmtDay(localOf(k.dueAt!!).toLocalDate())})"
+            } + "."
+            return AskAnswer(text, late, true)
+        }
         val (from, to, label) = when {
             Regex("\\b(today|tonight|indru|inniki|aaj)\\b").containsMatchIn(l) -> Triple(today, today, "today")
             Regex("\\b(tomorrow|tmrw|naalaiku|kal)\\b").containsMatchIn(l) -> Triple(today.plusDays(1), today.plusDays(1), "tomorrow")

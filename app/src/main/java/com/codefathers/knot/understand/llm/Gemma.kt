@@ -295,6 +295,7 @@ object Gemma {
             where = o.optStringOrNull("where"),
             updates = o.optStringOrNull("updates"),
             quote = o.optStringOrNull("quote"),
+            was = o.optStringOrNull("was"),
         )
     }.getOrNull()
 

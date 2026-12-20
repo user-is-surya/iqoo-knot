@@ -57,7 +57,10 @@ object Meaning {
         val scored = vectors.map { (id, v) -> id to cosine(q, v) }.sortedByDescending { it.second }
         val best = scored.firstOrNull()?.second ?: return emptyList()
         val median = scored[scored.size / 2].second
-        val standsOut = scored.size < 4 || best - median >= SPREAD
+        // with only a few cards there is no "rest" to stand out from: then only a clear match counts
+        // (an unrelated "gas booking?" scored a lone refund card 0.6 and got the refund as its answer)
+        if (scored.size < 4) return scored.filter { it.second >= SURE && it.second >= best - MARGIN }.take(limit)
+        val standsOut = best - median >= SPREAD
         if (best < FLOOR || (!standsOut && best < SURE)) return emptyList()
         return scored.filter { it.second >= FLOOR && it.second >= best - MARGIN }.take(limit)
     }

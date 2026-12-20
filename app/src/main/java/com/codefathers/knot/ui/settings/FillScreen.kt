@@ -62,8 +62,6 @@ fun askForFill(context: Context) {
 @Composable
 fun FillScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
-    // personas hold your phone, email and address: no screenshots of this screen
-    com.codefathers.knot.ui.components.SecureScreen()
     val context = LocalContext.current
     var savedNote by remember { mutableStateOf(false) }
     var savedAll by remember { mutableStateOf(ProfileStore.loadAll(context)) }
@@ -72,6 +70,8 @@ fun FillScreen(onBack: () -> Unit) {
     val saved = savedAll.getOrElse(idx) { Profile() }
     val p = all.getOrElse(idx) { Profile() }
     fun edit(n: Profile) { all = all.toMutableList().also { it[idx] = n }; savedNote = false }
+    // profiles hold your phone, email and address: no screenshots once there is something in them
+    if (all.any { !it.isEmpty } || savedAll.any { !it.isEmpty }) com.codefathers.knot.ui.components.SecureScreen()
     var on by remember { mutableStateOf(fillIsOn(context)) }
     // coming back from the system picker: check again
     val owner = LocalLifecycleOwner.current
@@ -87,7 +87,7 @@ fun FillScreen(onBack: () -> Unit) {
                 com.codefathers.knot.ui.components.BackButton(onBack)
                 Text("Knot Fill", style = MaterialTheme.typography.headlineLarge)
                 Text(
-                    "Fills sign-up and other forms in any app from the details below. Keep one persona per side of your life. On a form you see \"Fill as Personal\", \"Fill as Work\" and so on, the right one first, and nothing is typed until you tap it.",
+                    "Fills sign-up and other forms in any app from the details below. On a form you see \"Fill as Personal\", and nothing is typed until you tap it. Want a separate set for work? Add a Work profile.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp, bottom = 6.dp),
@@ -110,17 +110,17 @@ fun FillScreen(onBack: () -> Unit) {
             }
             item {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    all.forEachIndexed { i, persona ->
-                        FilterChip(selected = i == idx, onClick = { idx = i }, label = { Text(persona.label) })
+                    if (all.size > 1) all.forEachIndexed { i, profile ->
+                        FilterChip(selected = i == idx, onClick = { idx = i }, label = { Text(profile.label) })
                     }
                     val missing = Personas.STARTERS.firstOrNull { s -> all.none { it.label.equals(s, true) } }
                     if (missing != null) AssistChip(
                         onClick = { all = all + Profile(label = missing); idx = all.size - 1; savedNote = false },
-                        label = { Text("+ $missing") },
+                        label = { Text("Add a $missing profile") },
                     )
                 }
             }
-            item { Field("Persona name", p.label) { edit(p.copy(label = it)) } }
+            if (all.size > 1) item { Field("Profile name", p.label) { edit(p.copy(label = it)) } }
             item { Field("Full name", p.name) { edit(p.copy(name = it)) } }
             item { Field("Email", p.email, KeyboardType.Email) { edit(p.copy(email = it)) } }
             item { Field("Phone", p.phone, KeyboardType.Phone) { edit(p.copy(phone = it)) } }
@@ -152,27 +152,6 @@ fun FillScreen(onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                 ) { Text(if (savedNote) "Saved" else "Save") }
             }
-            if (shopInstalled(context)) item {
-                Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = com.codefathers.knot.ui.theme.Radii.card, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("Watch Knot Agent do it", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Knot reads Demo Shop's sign-up form and fills it as ${p.label}, step by step, with Stop and Take over on screen. It leaves the password, \"I agree\" and Create account to you. Same pilot as Spotify or Netflix, but nothing leaves the phone.",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Button(colors = com.codefathers.knot.ui.components.ctaColors(), 
-                            onClick = {
-                                com.codefathers.knot.act.agent.KnotAgent.pilot(
-                                    context, com.codefathers.knot.act.agent.Goal.SignUp, "Demo Shop", p,
-                                    pkg = null, url = null, component = com.codefathers.knot.act.agent.Scripts.SHOP to "${com.codefathers.knot.act.agent.Scripts.SHOP}.SignUpActivity",
-                                )
-                            },
-                            enabled = !saved.isEmpty || !p.isEmpty,
-                            modifier = Modifier.padding(top = 8.dp),
-                        ) { Text("Fill Demo Shop sign-up") }
-                    }
-                }
-            }
             item {
                 Text("Never filled", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp))
                 Text(
@@ -198,7 +177,3 @@ private fun Field(label: String, value: String, keyboard: KeyboardType = Keyboar
         modifier = Modifier.fillMaxWidth(),
     )
 }
-
-private fun shopInstalled(context: Context) =
-    runCatching { context.packageManager.getPackageInfo(com.codefathers.knot.act.agent.Scripts.SHOP, 0); true }.getOrDefault(false)
-

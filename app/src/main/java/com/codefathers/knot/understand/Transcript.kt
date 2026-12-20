@@ -17,6 +17,8 @@ data class ChatLine(
     val at: LocalDateTime? = null,
     /** When this message is a poll: its question and options, as on screen. */
     val poll: PollInfo? = null,
+    /** WhatsApp showed "Forwarded" on it: someone else's words, often old news. */
+    val forwarded: Boolean = false,
 ) {
     val fromMe: Boolean? get() = when (speaker) { null -> null; ME -> true; else -> false }
 
@@ -58,7 +60,7 @@ data class Transcript(
             val whenText = l.at?.let { "${fmtDay(it.toLocalDate())}, ${fmtTime(it.toLocalTime())}" }
             val head = listOfNotNull(whenText, who).joinToString(", ")
             // a picture or a document keeps its rows apart; chat messages are one line each
-            val body = l.text.replace("\n", if (isChat) " " else " / ").take(if (isChat) 600 else 1400)
+            val body = (if (l.forwarded) "(forwarded) " else "") + l.text.replace("\n", if (isChat) " " else " / ").take(if (isChat) 600 else 1400)
             "[${i + 1}] " + (if (head.isNotEmpty()) "$head: " else "") + body + "\n"
         }
         // newest messages matter most: walk back from the end while they fit (always keep the last one)
@@ -129,6 +131,12 @@ object ChatLayout {
                 lastSide = null
                 continue
             }
+            // "Today", "12/12/2026", "3 unread messages" that didn't sit in the middle: still the app's labels, never a message
+            if (texts.all { isUiStamp(it.text) }) {
+                texts.firstNotNullOfOrNull { dayHeader(it.text.trim(), now.toLocalDate()) }?.let { day = it }
+                continue
+            }
+            val forwarded = texts.any { FORWARDED.matches(it.text.trim()) }
             var time: LocalTime? = null
             val kept = texts.filter { n ->
                 val t = n.text.trim()
@@ -141,12 +149,11 @@ object ChatLayout {
                 }
             }
             if (kept.isEmpty()) continue
+            // the bubble's edges: the time stamp sits at its far right, so it counts too (a short "Bruh"
+            // of mine ends well before the screen edge, but its "9:41 pm" doesn't)
             val left = kept.minOf { it.left }
-            val right = kept.maxOf { it.right }
-            val side = when {
-                left > w * 0.16 && right > w * 0.86 -> Side.Right
-                else -> Side.Left
-            }
+            val right = texts.maxOf { it.right }
+            val side = sideOf(left, right, w)
 
             // sender: the first labelled text at the top of the bubble, with anything on its line ("~ Priya")
             var speaker: String? = null
@@ -171,13 +178,19 @@ object ChatLayout {
             val at = time?.let { LocalDateTime.of(day ?: now.toLocalDate(), it) }
             val line = if (options.isNotEmpty()) {
                 val multi = rest.any { it.equals("Select one or more", ignoreCase = true) }
-                val question = rest.firstOrNull { !POLL_CHROME.matches(it) } ?: "Poll"
+                // "Yesterday" or "9:41 pm" in the same row is WhatsApp's label, not the question
+                // a labelled text is the sender's name (the bubble's top was cut off), not the question
+                val labelled = body.filter { it.inCheck < 0 && it.described }.map { it.text.trim() }.toSet() + listOfNotNull(speaker)
+                fun okQ(s: String) = !POLL_CHROME.matches(s) && !isUiStamp(s) && !CHROME.matches(s)
+                val question = rest.firstOrNull { okQ(it) && it !in labelled && it.removePrefix("~").trim() !in labelled }
+                    ?: rest.firstOrNull { okQ(it) } ?: "Poll"
                 val p = PollInfo(question, options, multi)
-                ChatLine(p.describe(), speaker, at, p)
+                ChatLine(p.describe(), speaker, at, p, forwarded)
             } else {
                 val text = rest.filterNot { POLL_CHROME.matches(it) }.joinToString(" ").trim()
                 if (text.isEmpty()) continue
-                ChatLine(text, speaker, at)
+                if (text.isEmpty() || isUiStamp(text)) continue
+                ChatLine(text, speaker, at, forwarded = forwarded)
             }
             lines += line
             lastSide = side
@@ -187,6 +200,7 @@ object ChatLayout {
     }
 
     private val ROW_CHROME = Regex("(?i)^(forwarded|forwarded many times|edited|this message was deleted|you deleted this message|tap to load|view once|waiting for this message.*)$")
+    private val FORWARDED = Regex("(?i)^forwarded( many times)?$")
     private val POLL_CHROME = Regex("(?i)^(select one|select one or more|view votes|poll)$")
 
     fun transcript(nodes: List<ScreenNode>, screenWidth: Int, screenHeight: Int, now: LocalDateTime, appLabel: String?): Transcript {
@@ -213,6 +227,8 @@ object ChatLayout {
                 continue
             }
             if (n.id == "name_in_group" || n.id == "name_in_group_tv") { pendingName = t.removePrefix("~").trim(); continue }
+            // a date label or a time that didn't line up as one: the app's, not anybody's words
+            if (isUiStamp(t)) { dayHeader(t, now.toLocalDate())?.let { day = it }; continue }
 
             val side = side(n, screenWidth)
             val speaker = when {
@@ -232,6 +248,14 @@ object ChatLayout {
     }
 
     private enum class Side { Left, Right, Unknown }
+
+    /**
+     * One message row: mine sit against the right edge (with their time stamp), with a gap on the left.
+     * WhatsApp keeps about an eighth of the width free on the other side of every bubble.
+     */
+    internal fun sideOfRow(left: Int, right: Int, w: Int): Boolean = left > w * 0.16 && right > w * 0.88
+
+    private fun sideOf(left: Int, right: Int, w: Int): Side = if (sideOfRow(left, right, w)) Side.Right else Side.Left
 
     private fun side(n: ScreenNode, w: Int): Side {
         val leftGap = n.left.toFloat() / w
@@ -256,6 +280,28 @@ object ChatLayout {
     private val DMY = Regex("^(\\d{1,2})\\s+([a-z]+)\\s+(\\d{4})$", RegexOption.IGNORE_CASE)
     private val MDY = Regex("^([a-z]+)\\s+(\\d{1,2}),?\\s+(\\d{4})$", RegexOption.IGNORE_CASE)
     private val NUMERIC = Regex("^(\\d{1,2})/(\\d{1,2})/(\\d{2,4})$")
+
+    private const val MONTH = "(?:january|february|march|april|may|june|july|august|september|october|november|december|" +
+        "jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\\.?"
+    private const val WEEKDAY = "(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)\\.?"
+    private val STAMP = Regex(
+        "(?i)^(?:today|yesterday|" +
+            "\\d{1,2}[/.-]\\d{1,2}[/.-]\\d{2,4}(?:,?\\s+\\d{1,2}[:.]\\d{2}\\s*(?:[ap]\\.?m\\.?)?)?|" +
+            "(?:$WEEKDAY,?\\s+)?\\d{1,2}\\s+$MONTH(?:,?\\s+\\d{4})?|" +
+            "(?:$WEEKDAY,?\\s+)?$MONTH\\s+\\d{1,2}(?:,?\\s+\\d{4})?|" +
+            "$WEEKDAY|\\d+\\s+unread messages?|" +
+            "(?:edited\\s+)?\\d{1,2}[:.]\\d{2}\\s*(?:[ap]\\.?m\\.?)?\\s*[✓✔]*)$",
+    )
+
+    /**
+     * A date separator, a message time or an unread counter from the chat app itself
+     * ("Today", "Yesterday", "12/12/2026", "Sat, 19 Dec", "9:41 pm"). Never a message, never a knot.
+     */
+    fun isUiStamp(text: String): Boolean {
+        val t = text.trim()
+        if (t.isEmpty()) return true
+        return timeOnly(t) != null || STAMP.matches(t)
+    }
 
     fun timeOnly(line: String): LocalTime? {
         val m = TIME_ONLY.matchEntire(line) ?: return null

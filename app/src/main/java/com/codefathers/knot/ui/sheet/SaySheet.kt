@@ -76,7 +76,7 @@ fun SaySheet(state: SayState, level: Float, onDone: () -> Unit, onUnlock: () -> 
                 }
                 SayState.Nothing, SayState.Failed -> {
                     Text(
-                        if (state == SayState.Nothing) "Try again a little closer to the phone." else "Gemma couldn't make out the words, or it isn't on this phone yet.",
+                        if (state == SayState.Nothing) "Try again a little closer to the phone." else "Knot couldn't make out the words. If Knot's on-phone AI isn't downloaded yet, finish Set up first.",
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     PrimaryButton("Close", onClose)

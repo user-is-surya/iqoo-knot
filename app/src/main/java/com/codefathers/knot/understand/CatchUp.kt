@@ -26,7 +26,7 @@ object CatchUp {
     fun checked(t: Transcript, digest: List<Pair<Int, String>>): List<CatchUpLine> = digest.mapNotNull { (m, say) ->
         val i = m - 1
         val line = t.lines.getOrNull(i) ?: return@mapNotNull null
-        if (say.length !in 4..90) return@mapNotNull null
+        if (say.length !in 4..90 || ChatLayout.isUiStamp(line.text)) return@mapNotNull null
         val numbers = Regex("\\d+").findAll(say).map { it.value }.toList()
         if (numbers.any { it !in line.text }) return@mapNotNull null
         CatchUpLine(say, i)

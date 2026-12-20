@@ -71,7 +71,7 @@ fun ReplyCard(k: Knot) {
                 Column(Modifier.weight(1f)) {
                     Text("Reply for me", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        (if (lang == ReplyLang.Other) "Ready in English, Gemma can match their language" else "In ${lang.label}, the way ${who ?: "they"} wrote"),
+                        (if (lang == ReplyLang.Other) "Ready in English. Edit it before you send" else "In ${lang.label}, the way ${who ?: "they"} wrote"),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

@@ -24,6 +24,8 @@ data class DueMention(
     val time: LocalTime?,
     val kind: Kind,
     val explanation: String,
+    /** The end of a window like "8 AM - 3 PM", when one was written. */
+    val endTime: LocalTime? = null,
 ) {
     enum class Kind { Offset, RelativeDay, Weekday, Absolute, TimeOnly }
 
@@ -58,11 +60,28 @@ object DateEngine {
         for (m in OTHER_WEEKDAY.findAll(t)) if (free(m.range)) otherWeekday(m, base)?.let { dates += it; take(m.range) }
         for (m in TA_WEEKDAY.findAll(t)) if (free(m.range)) tamilWeekday(m, base)?.let { dates += it; take(m.range) }
 
+        // "Saturday, 19-12-2026" or "19 Dec (Sat)": the written date wins, the weekday is part of it
+        val absolutes = dates.filter { it.kind == DueMention.Kind.Absolute }
+        val merged = dates.mapNotNull { d ->
+            when (d.kind) {
+                DueMention.Kind.Weekday ->
+                    if (absolutes.any { a -> gap(a.start, a.end, d.start, d.end) <= 4 && onlySeparators(t, a, d) }) null else d
+                DueMention.Kind.Absolute -> {
+                    val wd = dates.firstOrNull { w -> w.kind == DueMention.Kind.Weekday && gap(d.start, d.end, w.start, w.end) <= 4 && onlySeparators(t, d, w) }
+                    if (wd == null) d else {
+                        val s = minOf(d.start, wd.start); val e = maxOf(d.end, wd.end)
+                        d.copy(start = s, end = e, phrase = text.substring(s, e).trim())
+                    }
+                }
+                else -> d
+            }
+        }
+
         val times = TIME.findAll(t).filter { free(it.range) }.mapNotNull { timeOf(it, t) }.toList()
         val usedTimes = HashSet<Int>()
 
         // attach a nearby time to each date ("naalaiku 10am", "Monday 9 AM")
-        val withTimes = dates.map { d ->
+        val withTimes = merged.map { d ->
             // "tonight" alone means 9 PM, but "tonight 8 pm" / "இன்றிரவு 8 மணிக்கு" says when
             val defaultTonight = d.kind == DueMention.Kind.RelativeDay && d.time == TONIGHT
             if (d.time != null && !defaultTonight) return@map d
@@ -72,14 +91,24 @@ object DateEngine {
                 ?: return@map d
             usedTimes += near.index
             val tm = near.value
+            // "8:00 AM - 3:00 PM": keep the end of the window too
+            val endHit = times.withIndex().firstOrNull { (i, other) ->
+                i !in usedTimes && other.start > tm.end && other.start - tm.end <= 6 &&
+                    RANGE_JOIN.matches(t.substring(tm.end, other.start)) && other.time.isAfter(tm.time)
+            }
+            endHit?.let { usedTimes += it.index }
+            val s = minOf(d.start, tm.start)
+            val e = maxOf(d.end, endHit?.value?.end ?: tm.end)
+            val window = endHit?.let { " to ${fmtTime(it.value.time)}" }.orEmpty()
             d.copy(
-                start = minOf(d.start, tm.start),
-                end = maxOf(d.end, tm.end),
-                phrase = text.substring(minOf(d.start, tm.start), maxOf(d.end, tm.end)).trim(),
+                start = s,
+                end = e,
+                phrase = text.substring(s, e).trim(),
                 time = tm.time,
-                explanation = "${if (defaultTonight) d.explanation.removeSuffix(", ${fmtTime(TONIGHT)}") else d.explanation}, ${fmtTime(tm.time)}",
+                endTime = endHit?.value?.time,
+                explanation = "${if (defaultTonight) d.explanation.removeSuffix(", ${fmtTime(TONIGHT)}") else d.explanation}, ${fmtTime(tm.time)}$window",
             )
-        }
+        }.map { d -> laterSameWeekday(d, base) }
 
         // a time on its own ("by 9 PM") means today, or tomorrow if that time has passed
         val timeOnly = times.withIndex().filter { it.index !in usedTimes }.map { (_, tm) ->
@@ -313,6 +342,30 @@ object DateEngine {
 
     // ---------- helpers ----------
 
+    /**
+     * "Sunday ko wapas kar dunga" written on a Sunday: people say "today" for today, so a bare weekday
+     * that is today (no time, or a time already gone) means the same day next week. "this Sunday" and
+     * "7 pm Saturday" written on Saturday morning still mean today.
+     */
+    private fun laterSameWeekday(d: DueMention, base: BaseTime): DueMention {
+        val today = base.at.toLocalDate()
+        if (d.kind != DueMention.Kind.Weekday || d.date != today) return d
+        if (d.phrase.lowercase(Locale.ROOT).contains("this")) return d
+        if (d.time != null && d.time.isAfter(base.at.toLocalTime())) return d
+        val next = today.plusWeeks(1)
+        val dayName = today.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH)
+        val tail = d.time?.let { ", ${fmtTime(it)}" }.orEmpty() + d.endTime?.let { " to ${fmtTime(it)}" }.orEmpty()
+        return d.copy(date = next, explanation = "$dayName, written on a $dayName, so the next one = ${fmtDay(next)}$tail")
+    }
+
+    /** True when only spaces, commas, brackets or dashes sit between two mentions. */
+    private fun onlySeparators(t: String, a: DueMention, b: DueMention): Boolean {
+        val s = minOf(a.end, b.end).coerceAtMost(t.length)
+        val e = maxOf(a.start, b.start).coerceAtMost(t.length)
+        if (e <= s) return true
+        return t.substring(s, e).all { it.isWhitespace() || it in ",()-/:." }
+    }
+
     private fun gap(s1: Int, e1: Int, s2: Int, e2: Int) = when {
         e1 <= s2 -> s2 - e1
         e2 <= s1 -> s1 - e2
@@ -404,6 +457,9 @@ object DateEngine {
             "(?:kizhamai|kilamai)?$E",
     )
     private val PRE_WEEKDAY = Regex("^(by|on|till|until|before|this|next|coming)\\s")
+
+    /** What joins the two ends of a time window: "8 AM - 3 PM", "10 to 12", "2 till 4". */
+    private val RANGE_JOIN = Regex("\\s*(-|to|till|until|se)\\s*")
 
     private val TIME = Regex(
         "$B(?:(?<h1>\\d{1,2})(?:[:.](?<m1>\\d{2}))?\\s*(?<ap>am|pm|a\\.m\\.?|p\\.m\\.?)(?![\\p{L}])" +

@@ -85,8 +85,27 @@ object ModelDownload {
         wanted(profile.tier) + listOfNotNull(EMBED_NPU[profile.socModel.uppercase()]?.takeIf { profile.hasQualcommNpuRuntime })
 
     /** A wanted file is there when a file of that name and exact size is in a model folder. */
-    fun missing(context: Context, profile: DeviceProfile = DeviceProfile.of(context)): List<ModelFile> =
-        (wanted(profile) + listOfNotNull(GEMMA_NPU.takeIf { profile.hasQualcommNpuRuntime && ModelChoice.read(context).proc == "npu" })).filter { f -> Gemma.modelDirs(context).none { File(it, f.name).let { x -> x.isFile && x.length() == f.bytes } } }
+    fun missing(context: Context, profile: DeviceProfile = DeviceProfile.of(context)): List<ModelFile> {
+        val all = wanted(profile) + listOfNotNull(GEMMA_NPU.takeIf { profile.hasQualcommNpuRuntime && ModelChoice.read(context).proc == "npu" })
+        val gone = all.filter { f -> Gemma.modelDirs(context).none { File(it, f.name).let { x -> x.isFile && x.length() == f.bytes } } }
+        cleanStale(context, all - gone.toSet())
+        return gone
+    }
+
+    /**
+     * A half-downloaded ".part" of a file that is now complete (finished, or copied in some other way)
+     * is dead weight, up to gigabytes on the user's phone: delete it. Parts of files still missing stay,
+     * so a stopped download can resume.
+     */
+    private fun cleanStale(context: Context, present: List<ModelFile>) {
+        if (present.isEmpty()) return
+        runCatching {
+            for (dir in Gemma.modelDirs(context)) for (f in present) {
+                val part = File(dir, f.name + ".part")
+                if (part.isFile && part.delete()) Log.i(TAG, "deleted stale ${part.name} in ${dir.name}")
+            }
+        }
+    }
 
     fun totalBytes(files: List<ModelFile>) = files.sumOf { it.bytes }
 
@@ -120,14 +139,14 @@ object ModelDownload {
     internal fun channel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Model download", NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "AI download", NotificationManager.IMPORTANCE_LOW))
         }
     }
 
     internal fun notification(context: Context, done: Long, total: Long) =
         NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_knot).setColor(0xFFC81E2C.toInt())
-            .setContentTitle("Getting Gemma for Knot")
+            .setContentTitle("Downloading Knot's on-phone AI")
             .setContentText("%.1f of %.1f GB · once only, then Knot works offline".format(done / 1e9, total / 1e9))
             .setProgress(1000, if (total > 0) (done * 1000 / total).toInt() else 0, total <= 0)
             .setOngoing(true)

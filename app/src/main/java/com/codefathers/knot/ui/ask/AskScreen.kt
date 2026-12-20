@@ -55,7 +55,8 @@ import com.codefathers.knot.KnotApp
 import com.codefathers.knot.knots.Knot
 import com.codefathers.knot.knots.Status
 import com.codefathers.knot.ui.theme.KnotColors
-import com.codefathers.knot.ui.components.dueLabel
+import com.codefathers.knot.ui.components.dueLabelFor
+import com.codefathers.knot.ui.components.shownSource
 import com.codefathers.knot.understand.Ask
 import com.codefathers.knot.understand.AskAnswer
 import com.codefathers.knot.understand.llm.Gemma
@@ -78,6 +79,18 @@ fun AskScreen(onBack: () -> Unit, onOpenKnot: (Long) -> Unit) {
     var q by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var answer by remember { mutableStateOf<AskAnswer?>(null) }
+    // what the user has saved, for the chips: null while loading, so nothing flashes in
+    var saved by remember { mutableStateOf<Int?>(null) }
+    var chips by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        val repo = KnotApp.instance.repository
+        runCatching {
+            val open = withContext(Dispatchers.IO) { repo.recentOpen(200) }
+            val count = withContext(Dispatchers.IO) { repo.askable() }.size
+            chips = Ask.suggestions(open, LocalDate.now())
+            saved = count
+        }.onFailure { Log.w(TAG, "chips: ${it.javaClass.simpleName}"); saved = 0 }
+    }
     // load the search model and index new cards while the question is being typed
     LaunchedEffect(Unit) {
         val repo = KnotApp.instance.repository
@@ -91,19 +104,22 @@ fun AskScreen(onBack: () -> Unit, onOpenKnot: (Long) -> Unit) {
             val t0 = System.currentTimeMillis()
             val repo = KnotApp.instance.repository
             val open = withContext(Dispatchers.IO) { repo.recentOpen(200) }
-            val a = Ask.exact(question, open, LocalDate.now()) ?: run {
+            val a = Ask.exact(question, open, LocalDate.now(), showPrivate = true) ?: run {
                 val byWords = Ask.rank(question, withContext(Dispatchers.IO) { repo.search(Ask.keywords(question).joinToString(" ")) })
                 // and by meaning (EmbeddingGemma on the phone): other words, other languages
                 val askable = withContext(Dispatchers.IO) { repo.askable() }
-                val byMeaning = runCatching { MeaningIndex.find(context, repo, askable, question) }.getOrDefault(emptyList())
+                val byMeaning = AskGuard.meaningful(
+                    runCatching { MeaningIndex.find(context, repo, askable, question) }.getOrDefault(emptyList()),
+                    askable.size,
+                )
                 val pool = (askable + byWords).associateBy { it.id }
                 val hits = Meaning.merge(byMeaning.map { it.first }, byWords.map { it.id }).mapNotNull { pool[it] }
                 Log.i(TAG, "words=${byWords.size} meaning=${byMeaning.size}")
                 when {
-                    hits.isEmpty() -> AskAnswer("I couldn't find that in your knots.", emptyList(), true)
+                    hits.isEmpty() -> AskAnswer(if (askable.isEmpty()) Ask.NOTHING_SAVED else AskGuard.noMatch(question), emptyList(), true)
                     else -> Ask.direct(question, hits[0]) ?: run {
                         val worded = if (Gemma.available(context)) Gemma.answer(context, Ask.SYSTEM, "Knots:\n${Ask.facts(hits)}\n\nQuestion: $question") else null
-                        AskAnswer(worded ?: hits[0].title, hits.take(3), worded == null)
+                        AskAnswer(worded ?: "Closest match: ${hits[0].title}", hits.take(3), worded == null)
                     }
                 }
             }
@@ -146,7 +162,7 @@ fun AskScreen(onBack: () -> Unit, onOpenKnot: (Long) -> Unit) {
                 }
                 OutlinedTextField(
                     value = q, onValueChange = { q = it },
-                    placeholder = { Text("rahul wifi password enna?") },
+                    placeholder = { Text("Ask about anything you saved") },
                     singleLine = true,
                     shape = Radii.field,
                     leadingIcon = { KnotIcon(KnotIcons.Ask, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp) },
@@ -158,8 +174,13 @@ fun AskScreen(onBack: () -> Unit, onOpenKnot: (Long) -> Unit) {
                     keyboardActions = KeyboardActions(onSearch = { ask(q) }),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
-                    for (s in listOf("What's due this week?", "How much do people owe me?", "What do I owe?", "gas booking eppo varum?")) {
+                if (saved == 0) Text(
+                    "Nothing saved yet. Save a message, a bill or a ticket to Knot first, then ask about it here.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+                if (chips.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp)) {
+                    for (s in chips) {
                         ActionChip(s, onClick = { q = s; ask(s) })
                     }
                 }
@@ -169,6 +190,10 @@ fun AskScreen(onBack: () -> Unit, onOpenKnot: (Long) -> Unit) {
                 item {
                     KnotCard(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                         Text(a.text, style = MaterialTheme.typography.titleLarge)
+                        if (a.sources.isEmpty()) Text(
+                            "Answers only come from what you saved on this phone.",
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         if (a.sources.isNotEmpty()) Text(
                             if (a.exact) "Straight from your knots" else "Worded on this phone from the knots below",
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -190,12 +215,30 @@ private fun SourceRow(k: Knot, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(k.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val sub = listOfNotNull(
-                k.counterparty, k.dueAt?.let { dueLabel(it, k.dueHasTime).text }, k.sourceLabel?.let { "from $it" },
+                k.counterparty, k.dueAt?.let { dueLabelFor(k.type, it, k.dueHasTime).text },
+                shownSource(k.sourceLabel, k.counterparty)?.let { "from $it" },
                 if (k.status == Status.Done) "untied" else null,
             )
             if (sub.isNotEmpty()) Text(sub.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(8.dp))
         KnotIcon(KnotIcons.Chevron, "Open", tint = MaterialTheme.colorScheme.onSurfaceVariant, size = 20.dp)
+    }
+}
+
+/** Plain rules that keep Ask Knot from answering with a card that has nothing to do with the question. */
+object AskGuard {
+    /**
+     * Meaning search alone can't tell "related" from "the only card there is": with a handful of
+     * knots every card scores about the same. So with fewer than 4 knots a meaning hit has to be
+     * a clear one ([Meaning.SURE]); with more, [Meaning.nearest] already checks it stands out.
+     */
+    fun meaningful(hits: List<Pair<Long, Float>>, knotCount: Int): List<Pair<Long, Float>> =
+        if (knotCount >= 4) hits else hits.filter { it.second >= Meaning.SURE }
+
+    /** "Nothing about gas booking in your knots yet." Falls back to the general line when the question has no real words. */
+    fun noMatch(question: String): String {
+        val words = Ask.keywords(question).filter { it.any(Char::isLetterOrDigit) }.take(4)
+        return if (words.isEmpty()) Ask.NO_MATCH else "Nothing about ${words.joinToString(" ")} in your knots yet."
     }
 }

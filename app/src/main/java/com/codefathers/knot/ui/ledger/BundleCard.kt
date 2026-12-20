@@ -54,21 +54,11 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BundleCard(k: Knot) {
-    val kit = remember(k) { Bundles.kit(k) } ?: return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val actions = remember(k) { Actions.forInput(ActionInput.of(k), context).associateBy { it.id } }
-    // a step that needs an app nobody has installed isn't offered
-    val steps = remember(k) {
-        kit.steps.filter { s ->
-            when (s) {
-                Step.Calendar -> "calendar" in actions
-                Step.Pay -> "upi" in actions
-                else -> true
-            }
-        }
-    }
-    if (steps.size < 2) return
+    val steps = remember(k) { bundleSteps(k, actions.keys) }
+    if (steps.isEmpty()) return
     val picked = remember(k) { mutableStateListOf<Step>().apply { addAll(steps) } }
     var lead by remember(k) { mutableStateOf(LeaveBy.lead(context, k.id) ?: LeaveBy.defaultLead(k)) }
     val queue = remember(k) { mutableStateListOf<Step>() }
@@ -102,7 +92,7 @@ fun BundleCard(k: Knot) {
 
     Surface(color = KnotColors.Saffron.copy(alpha = 0.12f), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(kit.name, style = MaterialTheme.typography.titleSmall)
+            Text("Do all of these", style = MaterialTheme.typography.titleSmall)
             Text("One tap does all of these. Untick what you don't want.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             for (s in steps) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -156,6 +146,29 @@ fun BundleCard(k: Knot) {
             }
         }
     }
+}
+
+/**
+ * The steps the bundle card offers for this knot, or an empty list when there is no card (fewer
+ * than 2 steps). A step that needs an app nobody has installed isn't offered. The knot page uses
+ * this too, so a button that is already in the bundle isn't shown a second time.
+ */
+internal fun bundleSteps(k: Knot, actionIds: Set<String>): List<Step> {
+    val kit = Bundles.kit(k) ?: return emptyList()
+    val steps = kit.steps.filter { s ->
+        when (s) {
+            Step.Calendar -> "calendar" in actionIds
+            Step.Pay -> "upi" in actionIds
+            else -> true
+        }
+    }
+    return if (steps.size < 2) emptyList() else steps
+}
+
+/** Action ids the bundle already covers, so the knot page doesn't repeat them as separate buttons. */
+internal fun coveredBy(steps: List<Step>): Set<String> = buildSet {
+    if (Step.Calendar in steps) add("calendar")
+    if (Step.Pay in steps) add("upi")
 }
 
 private fun leadText(m: Int) = if (m < 60) "$m min" else "${m / 60} h"

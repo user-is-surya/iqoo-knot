@@ -27,7 +27,9 @@ object Same {
     fun score(a: Draft, b: Draft): Double {
         if (!compatible(a.type, b.type)) return 0.0
         // "Arjun owes 300" and "Priya owes 300" are two knots, however alike the words
-        if (a.counterparty != null && b.counterparty != null && !a.counterparty.equals(b.counterparty, ignoreCase = true)) return 0.0
+        // (money only: in a group, Priya's "reminder: record due tmrw" repeats Rahul's, it is not a second task)
+        val money = a.type in MONEY || b.type in MONEY
+        if (money && a.counterparty != null && b.counterparty != null && !a.counterparty.equals(b.counterparty, ignoreCase = true)) return 0.0
         val tj = jaccard(words(a.title), words(b.title))
         // Two knots read out of one message share all of its words, so only their titles can
         // tell them apart ("Dinner at Saravana Bhavan" and "Call Ravi" from the same text).
@@ -63,9 +65,26 @@ object Same {
             amountPaise = newer.amountPaise ?: older.amountPaise,
             updatesKnotId = newer.updatesKnotId ?: older.updatesKnotId,
             alreadyTied = newer.alreadyTied || older.alreadyTied,
-            mentions = old.mentions + d.mentions,
+            // two knots read out of one message are one mention, not "said 2 times"
+            mentions = if (old.sourceIndex == d.sourceIndex && old.text == d.text) maxOf(old.mentions, d.mentions) else old.mentions + d.mentions,
+            replaces = newer.replaces ?: changedFrom(older, newer) ?: older.replaces,
         )
         return list.toMutableList().also { it[i] = merged }
+    }
+
+    /**
+     * What a later message changed about the same thing: the old place, else the old day or time.
+     * Null when nothing moved (a plain reminder).
+     */
+    fun changedFrom(older: Draft, newer: Draft): String? {
+        val op = older.place?.trim()
+        val np = newer.place?.trim()
+        if (op != null && np != null && !op.equals(np, ignoreCase = true)) return op
+        val od = older.due ?: return null
+        val nd = newer.due ?: return null
+        if (od.date == nd.date && (od.time == null || nd.time == null || od.time == nd.time)) return null
+        return com.codefathers.knot.understand.tier0.fmtDay(od.date) +
+            (od.time?.let { ", " + com.codefathers.knot.understand.tier0.fmtTime(it) } ?: "")
     }
 
     /** The open knot this draft is about, if any. */
@@ -109,6 +128,8 @@ object Same {
     /** Nothing new compared with the knot already tied: same day and same place. */
     fun nothingNew(d: Draft, k: OpenKnot): Boolean =
         (d.due == null || d.due.date == k.due) && (d.place == null || d.place.equals(k.place, ignoreCase = true))
+
+    private val MONEY = setOf(CardType.Iou, CardType.Bill, CardType.Refund, CardType.Callback, CardType.Delivery)
 
     private fun compatible(a: CardType, b: CardType): Boolean {
         if (a == b) return true

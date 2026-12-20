@@ -50,6 +50,8 @@ data class Draft(
     val mentions: Int = 1,
     /** It's already in the ledger and this adds nothing new. */
     val alreadyTied: Boolean = false,
+    /** A plan that changed: the old place or time this replaces ("LH1", "Mon 21 Dec, 10 AM"). */
+    val replaces: String? = null,
 ) {
     /** OTPs and Aadhaar numbers are never saved. */
     val blockedReason: String?
@@ -79,7 +81,8 @@ data class Draft(
             baseFromMessage = base.fromMessage,
             sourceText = fullText ?: text,
             sourcePackage = sourcePackage,
-            sourceLabel = sourceLabel,
+            // "from Knot" or "from Shell" tells the user nothing: keep the app only when it's a real one
+            sourceLabel = Understand.realSource(sourcePackage, sourceLabel),
             place = place,
             speaker = speaker,
             chatTitle = chatTitle,
@@ -149,8 +152,38 @@ object Understand {
             .firstOrNull { p -> p.length >= 3 && p.first().isLetter() && p.split(Regex("[ ,]+")).size <= 8 }
     }
 
+    private const val SELF_PACKAGE = "com.codefathers.knot"
+    private val NOT_AN_APP = setOf("knot", "shell", "android system", "system ui", "android")
+
+    /** The app a text came from, or null when that is Knot itself, adb's shell or the system. */
+    fun realSource(pkg: String?, label: String?): String? {
+        if (pkg != null && (pkg == SELF_PACKAGE || pkg == "com.android.shell" || pkg == "android")) return null
+        val l = label?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return l.takeUnless { it.lowercase() in NOT_AN_APP }
+    }
+
+    // shops and services people get refunds, deliveries and bills from, named in the text itself
+    private val KNOWN_PARTIES = listOf(
+        "Flipkart", "Amazon", "Myntra", "Meesho", "Ajio", "Nykaa", "Swiggy", "Zomato", "Zepto", "Blinkit", "BigBasket",
+        "Dunzo", "Paytm", "PhonePe", "Google Pay", "GPay", "IRCTC", "MakeMyTrip", "redBus", "Uber", "Ola", "Rapido",
+        "Airtel", "Jio", "BSNL", "Tata Play", "Tata Cliq", "Croma", "Reliance Digital", "JioMart", "Lenskart", "Decathlon",
+        "IKEA", "BookMyShow", "Netflix", "Spotify", "Hotstar", "Bescom", "Tangedco",
+    )
+    private val KNOWN_PARTY_CASE = KNOWN_PARTIES.associateBy { it.lowercase() }
+    private val KNOWN_PARTY = Regex("\\b(" + KNOWN_PARTIES.joinToString("|") { Regex.escape(it) } + ")\\b", RegexOption.IGNORE_CASE)
+    // "Flipkart: your refund...", "HDFC Bank: Rs 500 credited": a name heading the first line
+    private val HEADER = Regex("^\\s*([A-Z][\\w&.'-]+(?:\\s+[A-Z][\\w&.'-]+)?)\\s*:\\s+\\S")
+    private val NOT_A_NAME = setOf(
+        "date", "time", "note", "notice", "reminder", "venue", "subject", "hi", "hello", "dear", "update", "alert",
+        "important", "re", "fwd", "fw", "poll", "today", "tomorrow", "urgent", "info", "attention", "ps", "ok", "sir", "madam",
+        "the", "your", "order", "refund", "bill", "otp", "link", "pnr",
+    )
+
     fun guessCounterparty(text: String): String? {
         FROM.find(text)?.let { return it.groupValues[1].trim() }
+        HEADER.find(text)?.groupValues?.get(1)?.trim()?.takeIf { h -> h.lowercase() !in NOT_A_NAME && h.split(' ').first().lowercase() !in NOT_A_NAME }
+            ?.let { return it }
+        KNOWN_PARTY.find(text)?.let { m -> return KNOWN_PARTY_CASE[m.value.lowercase()] ?: m.value }
         OWE_NAME_CS.find(text)?.let { m -> val n = m.groupValues[1]; if (n[0].isUpperCase()) return n }
         SIGNED.find(text.trim())?.let { return it.groupValues[1].trim() }
         return null
