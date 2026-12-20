@@ -2,9 +2,9 @@
 
 Our Android app for the iQOO Builders Cup 2026 (Productivity track). Team The Codefathers: Surya B and Hashritha R H.
 
-Watch first: our 3 minute demo video and our team video are in [this Drive folder](https://drive.google.com/drive/folders/1hxmEoCswP3jXZLTc6zgZt4j8-l94t52b) (`knot-demo.mp4` and `Knot Codefather team video.mp4`, along with the pitch deck).
+Watch first: [demo video (3 min)](https://drive.google.com/file/d/1S0unNG2o_8--UVuCcwXywR0R39vwMARg/view) and [team video](https://drive.google.com/file/d/1C_MEJStT3Tgx7s9MBiysewcnMpMwg7yC/view).
 
-Pitch deck: [deck/Knot-deck-round2.pdf](deck/Knot-deck-round2.pdf). Download the app: [v1.1 release](https://github.com/user-is-surya/iqoo-knot/releases/latest).
+Pitch deck: [on Drive](https://drive.google.com/file/d/1kojdi4TQjZAngX-V83YcUhiDPhh940fB/view) or [deck/Knot-deck-round2.pdf](deck/Knot-deck-round2.pdf). Download the app: [v1.1 release](https://github.com/user-is-surya/iqoo-knot/releases/latest).
 
 <p>
   <img src="assets/app/home.jpg" width="240" alt="Knot home on the M35">
@@ -172,4 +172,4 @@ The Codefathers
 
 Round 2 deck: [deck/Knot-deck-round2.pdf](deck/Knot-deck-round2.pdf). Round 1 deck: [deck/Knot-deck.pdf](deck/Knot-deck.pdf)
 
-Demo video, team video and deck: [Drive folder](https://drive.google.com/drive/folders/1hxmEoCswP3jXZLTc6zgZt4j8-l94t52b)
+Videos: [demo](https://drive.google.com/file/d/1S0unNG2o_8--UVuCcwXywR0R39vwMARg/view), [team](https://drive.google.com/file/d/1C_MEJStT3Tgx7s9MBiysewcnMpMwg7yC/view). All files: [Drive folder](https://drive.google.com/drive/folders/1hxmEoCswP3jXZLTc6zgZt4j8-l94t52b)
